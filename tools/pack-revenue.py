@@ -13,6 +13,10 @@ for source in sys.argv[1:]:
         key = (d, division, circle)
         if not all(isinstance(x, str) and x.strip() for x in key) or not entries:
             raise ValueError(f"Empty RoR location {key}")
+        # Some source cells contain only question marks. Never invent a mauja name.
+        entries = [[name, number] for name, number in entries if any(c.isalpha() for c in name)]
+        if not entries:
+            continue
         for name, number in entries:
             if not name.strip() or not re.fullmatch(r'[0-9०-९]+(?:[/.-][0-9०-९]+)?', number):
                 raise ValueError(f"Invalid RoR entry in {key}")

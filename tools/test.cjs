@@ -10,19 +10,35 @@ const Revenue=require('../docs/revenue.js');
 test('RoR keeps the published location hierarchy and thana numbers',()=>{
   const raw=data('revenue');
   const rows=Revenue.expand(raw,districts);
-  assert.ok(rows.length>=9203);
+  assert.equal(rows.length,42818);
+  assert.equal(raw.length,520);
+  assert.deepEqual(new Set(rows.map(r=>r.d)),new Set(districts));
   assert.equal(new Set(raw.map(x=>x[0])).size,new Set(rows.map(r=>r.d)).size);
   assert.equal(new Set(raw.map(x=>x.slice(0,3).join('/'))).size,raw.length);
   assert.ok(rows.every(r=>r.d&&r.c&&r.division&&r.v&&r.thana));
   const q={f0:'Bhagalpur',f1:'नाथनगर',f2:'इंगलिश'};
   const matches=Revenue.matching(rows,q);
   for(const n of ['0361','0362','0363'])assert.ok(matches.some(m=>m.thana===n));
-  const hit=Revenue.matching(rows,{...q,f12:'३६२'});
+  const hit=Revenue.matching(rows,{...q,f1:'नाथनगर [011]',f12:'३६२'});
+  assert.equal(Revenue.query(hit[0]).f1,'नाथनगर [011]');
+  assert.equal(Revenue.matching(rows,{...q,f1:'नाथनगर [081]',f12:'0362'}).length,1);
+  assert.ok(Revenue.matching(rows,{...q,f12:'0362'}).length>=2);
   assert.equal(hit.length,1);
   assert.equal(Revenue.query(hit[0]).f12,'0362');
   assert.equal(Revenue.matching(rows,{...q,f13:'दूसरा'}).length,0);
   assert.equal(Revenue.matching(rows,{f2:'123456'}).length,0);
   assert.ok(Revenue.matching(rows,{f0:'Bhagalpur',f2:'इंग',f12:'036'},true).length>=3);
+});
+test('Rohtas revenue thana matches both digit sets and Roman hints require a selection',()=>{
+  const rows=Revenue.expand(data('revenue'),districts);
+  const q={f0:'Rohtas',f13:'बिक्रमगंज',f1:'सूर्यपुरा [015]',f2:'नारायणपुर',f12:'427'};
+  const hits=Revenue.matching(rows,q);
+  assert.equal(hits.length,1);
+  assert.equal(Revenue.query(hits[0]).f12,'0427');
+  assert.equal(Revenue.matching(rows,{...q,f12:'०४२७'})[0],hits[0]);
+  const typed={...q,f2:'Narayanpur'};
+  assert.ok(Revenue.matching(rows,typed,true).includes(hits[0]));
+  assert.equal(Revenue.matching(rows,typed).length,0);
 });
 test('Only explicitly labelled revenue thana is extracted',()=>{
   const result=L.extract(['थाना संख्या 99, राजस्व थाना सं० ०३६२, अनुमंडल भागलपुर, खेसरा 602'],districts);

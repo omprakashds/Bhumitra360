@@ -4,7 +4,7 @@ Find Bihar revenue maujas, public notices, selected plot references and Patna Hi
 
 ## Official Bihar services
 
-Use **Choose revenue mauja** on the plot or raiyat tab. Filter by district, subdivision and anchal, then select a Hindi mauja name and revenue thana number. Hindi and English digits work. Check similarly named rows carefully. You can enter missing locations manually. The earlier village-code directory has been removed.
+Use **Choose revenue mauja** on the plot or raiyat tab. Filter by district, subdivision and anchal, then select a Hindi mauja name and revenue thana number. Hindi and English digits work. Typing a Roman spelling suggests similar Hindi names. Choose a row explicitly to use the published spelling. Check similarly named rows carefully. You can enter missing locations manually. The earlier village-code directory has been removed.
 
 - [Bihar Bhumi](https://emutation.bihar.gov.in/biharBhumireport/ViewJamabandi) displays its Jamabandi form inside BhuMitra. Select the district and anchal, click Proceed, choose halka and mauja, pick a search type and enter the security code in that same official form.
 - [RoR Bihar](https://land.bihar.gov.in/Ror2025/ViewRor.aspx) displays the Apna Khata form. Compare the mauja and revenue thana in its table.
@@ -16,6 +16,7 @@ Tap a value above a form to copy it. Government forms keep their own session whi
 
 - Select Bhagalpur → भागलपुर → नाथनगर [011] and look up इंगलिश. Compare thana numbers 0361, 0362 and 0363.
 
+- Try Rohtas, type Narayanpur and enter revenue thana 427. Choose नारायणपुर in सूर्यपुरा [015], बिक्रमगंज. Its printed number stays 0427.
 - Select Gaya and enter plot 1132 to find a published court reference. Compare the original document with your mauja, survey and khata.
 - Select Patna and enter Sarhan to find a district notice. This is a location match only.
 - Use **Court case** for a full Patna High Court CNR, or **Analyse court order** for a PDF, image or pasted order. Passages include page numbers and flags for possible requests or refusals. They are text matches, not a finding on the law or current case status.
@@ -25,7 +26,7 @@ Tap a value above a form to copy it. Government forms keep their own session whi
 
 The 31 December 2026 snapshot has the following coverage.
 
-- 9,203 revenue entries across 128 anchals in 10 districts from the [RoR Bihar public location selector](https://land.bihar.gov.in/Ror2025/ViewRor.aspx). This is a partial snapshot. The names and thana numbers are preserved as published. No khata contents, personal details, plot ownership or boundaries are included. Look up missing locations on RoR. The separate notice and judgment selection uses English place names. A Hindi search may miss these references.
+- 42,818 revenue entries across 520 anchal listings in 38 districts from the [RoR Bihar public location selector](https://land.bihar.gov.in/Ror2025/ViewRor.aspx). This is a partial snapshot. The names and thana numbers are preserved as published. No khata contents, personal details, plot ownership or boundaries are included. Look up missing locations on RoR. The separate notice and judgment selection uses English place names. A Hindi search may miss these references.
 - [Indian High Court Judgments](https://registry.opendata.aws/indian-high-court-judgments/) by Dattam Labs, accessed 31 December 2026, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Filtered to Patna, 2024–26. Withheld cases excluded. Contains 335,814 distinct CNRs with 336,015 decision-date pairs through 24 December 2026. Coverage is incomplete and includes all case types. No party names, orders or pending status are copied.
 - Selected land-related metadata from 107 district notices and 14 Patna High Court judgments. Each entry links to its source in `docs/references.json`. An old notice may have expired. A plot reference may appear only in an argument or request. Absence from this selection says nothing about other records.
 
@@ -56,6 +57,8 @@ Open [the local website](http://127.0.0.1:8080/). No build step or API key is re
 | `docs/lookup.js`, `docs/revenue.js`, `docs/data/` | Local public index retrieval |
 | `docs/official.html`, `docs/official.js` | Official service viewer and map checklist |
 | `tools/sync-site.mjs` | Compare or copy the web files between checkouts |
+
+The included Noto Sans Devanagari web font uses the [SIL Open Font License](docs/OFL.txt).
 
 ## Publishing
 

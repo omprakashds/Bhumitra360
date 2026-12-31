@@ -2,7 +2,7 @@
 <head><meta charset="utf-8"><meta name=viewport content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer"><title>BhuMitra 360 · Official services</title>
 <style>
-*{box-sizing:border-box}body{margin:0;font:15px/1.55 system-ui,sans-serif;background:#f6f8fc;color:#202944}header,nav,.bar,#details{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header{padding:14px 3%;border-bottom:1px solid #dce5ef;background:white}header span{color:#087f63}header b{font-size:20px;letter-spacing:-.7px;margin-right:auto}main{margin:16px 3%}nav{gap:5px}button,a{font:inherit;font-size:14px;font-weight:600;text-decoration:none;color:#4036ad;border:1px solid #d7deea;border-radius:9px;padding:9px 14px;background:white;cursor:pointer}button[aria-pressed=true]{background:#463ac2;border-color:#463ac2;color:white}
+*{box-sizing:border-box}body{margin:0;font:15px/1.55 system-ui,sans-serif;background:#f6f8fc;color:#202944}header,nav,.bar,#details{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header{position:sticky;top:0;z-index:1;padding:14px 3%;border-bottom:1px solid #dce5ef;background:white}header span{color:#087f63}header b{font-size:20px;letter-spacing:-.7px;margin-right:auto}main{margin:16px 3%}nav{gap:5px}button,a{font:inherit;font-size:14px;font-weight:600;text-decoration:none;color:#4036ad;border:1px solid #d7deea;border-radius:9px;padding:9px 14px;background:white;cursor:pointer}button[aria-pressed=true]{background:#463ac2;border-color:#463ac2;color:white}
 #help{margin:10px 0}#details{gap:6px}#details button{color:#066851;font-size:13px;padding:6px 10px}#details:not(:empty){margin:10px 0}.bar{justify-content:space-between;background:#e4f5ef;color:#075f4c;padding:9px 15px;border-radius:10px 10px 0 0;word-break:break-all}.bar a{padding:6px 11px}iframe{border:1px solid #dce5ef;background:white;width:100%;height:calc(100dvh - 265px);min-height:560px;border-radius:0 0 10px 10px;display:block}iframe[hidden]{display:none}small{color:#59647c}#return{display:none}body.embedded #return{display:block}body.embedded #home{display:none}body.embedded main{margin:10px 14px}
 @media(max-width:650px){header{padding:8px}button,a{font-size:13px;padding:7px 9px}nav button{flex:1;padding:9px 3px}main{margin:10px}#help{font-size:13px}.bar{font-size:12px;padding:7px;gap:3px}iframe{min-height:500px}}
 
@@ -20,7 +20,7 @@
 #details:not(:empty)::before{content:'Tap to copy';font-size:13px;color:#536277}
 html[lang=hi] #details:not(:empty)::before{content:'कॉपी करें'}
 @media(max-width:650px){header b{font-size:17px}header{gap:6px}body.embedded main{margin:8px}.bar{word-break:normal;overflow-wrap:anywhere}#details button{padding:4px 6px}}
-</style></head>
+</style><link rel=stylesheet href="type.css?v=3.0.1"></head>
 <body><header><b>BhuMitra <span>360</span></b><button id="language"></button><a href="./" id=home>Land search</a><button id=return>Back</button></header>
 <main><nav></nav><div id=details></div><p id=help></p><div class=bar><strong id=origin></strong><a target="_blank" rel="noopener noreferrer" id=direct></a></div>
 <div id=views>
@@ -36,4 +36,4 @@ html[lang=hi] #details:not(:empty)::before{content:'कॉपी करें'}
     <a id=launch target=_blank rel="noopener noreferrer"></a>
   </div>
 </div><small id=note></small></main>
-<script src="official.js?v=3.0.0"></script></body></html>
+<script src="official.js?v=3.0.1"></script></body></html>

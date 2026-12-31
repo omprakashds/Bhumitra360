@@ -1,0 +1,8 @@
+@font-face{
+  font-family:"Mauja Devanagari";
+  src:local("Noto Sans Devanagari"),url("devanagari.woff") format("woff");
+  font-display:swap;
+  unicode-range:U+0900-097F,U+A8E0-A8FF,U+200C-200D;
+}
+html body,button,input,select,textarea,option{font-family:"Mauja Devanagari",Arial,sans-serif}
+html[lang=hi] h1,html[lang=hi] h2{letter-spacing:0}

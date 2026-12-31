@@ -26,7 +26,9 @@ with sync_playwright() as e:
         p.locator('#p2').fill('इंगलिश')
         p.locator('#choices button').filter(has_text='0362').click()
         assert p.locator('[name=f12]').input_value()=='0362'
+        assert p.locator('[name=f1]').input_value()=='नाथनगर [011]'
         p.locator('[name=f3]').fill('602')
+        p.evaluate('document.fonts.ready')
         p.screenshot(path=f'home-{width}.png')
         check_overflow()
         p.locator('form button.primary').click()
@@ -36,6 +38,9 @@ with sync_playwright() as e:
         v.locator('#details button').first.wait_for()
         assert v.locator('#plot').input_value()=='602'
         assert '0362' in v.locator('#mapChecklist').inner_text()
+        before=v.locator('#details button').first.inner_text()
+        v.locator('#language').click()
+        assert before!=v.locator('#details button').first.inner_text()
         v.locator('#survey').select_option('RS')
         v.locator('#sheet').fill('03')
         v.locator('nav button').first.click()
@@ -53,9 +58,16 @@ with sync_playwright() as e:
         p.locator('.close').click()
         p.locator('.lang').click()
         assert p.locator('[name=f12]').input_value()=='0362'
+        assert p.locator('[name=f1]').input_value()=='नाथनगर [011]'
         p.locator('[name=f0]').select_option('Gaya')
         assert not p.locator('[name=f12]').input_value()
         assert not p.locator('[name=f2]').input_value()
+        p.locator('[name=f0]').select_option('Rohtas')
+        p.locator('[name=f2]').fill('Narayanpur')
+        p.locator('[name=f12]').fill('427')
+        p.locator('#hints button').filter(has_text='सूर्यपुरा [015]').first.click()
+        assert p.locator('[name=f2]').input_value()=='नारायणपुर'
+        assert p.locator('[name=f12]').input_value()=='0427'
         p.locator('.portal').first.click()
         v.locator('#return').click()
         assert not errors,errors

@@ -11,7 +11,7 @@ if (!path || !['check', 'to-site', 'from-site'].includes(mode)) {
 }
 const repo = realpathSync(fileURLToPath(new URL('../', import.meta.url)));
 const site = realpathSync(path);
-const files = ['index.html', 'app.js', 'bihar.svg','lookup.js','analysis.js','scan.js','references.json','tools.css','revenue.js','official.js','official.html','data/revenue.bin', ...Array.from({length:10},(_,i)=>'data/case-'+i+'.bin')];
+const files = ['index.html', 'app.js', 'bihar.svg','lookup.js','analysis.js','scan.js','references.json','tools.css','devanagari.woff','OFL.txt','type.css','revenue.js','official.js','official.html','data/revenue.bin', ...Array.from({length:10},(_,i)=>'data/case-'+i+'.bin')];
 const [src, dest] = mode === 'from-site' ? [site, repo] : [repo, site];
 const directory = root => root === repo ? 'docs' : 'dist';
 const filePath = (root, file) => join(root, directory(root), file);

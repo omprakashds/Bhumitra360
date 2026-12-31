@@ -2,7 +2,7 @@
 const dataCache = new Map();
 function getData(key){
   if(!dataCache.has(key)) dataCache.set(key,(async()=>{
-    const response=await fetch(key==='refs'?'references.json':'data/'+key+'.bin'+(key==='revenue'?'?v=3.0.0':''));
+    const response=await fetch(key==='refs'?'references.json':'data/'+key+'.bin'+(key==='revenue'?'?v=3.0.1':''));
     if(!response.ok)throw Error('Download unavailable');
     if(key==='refs')return response.json();
     return new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).json();
@@ -25,12 +25,12 @@ function officialLinks(fromReport){
 }
 function showOfficial(id,fromReport=false){
   const data=fromReport?current.data:values();
-  const details=[0,13,1,2,12,3,10,11].filter(j=>data['f'+j]).map(j=>[t(fields[j]),String(data['f'+j])]);
+  const details=[0,13,1,2,12,3,10,11].filter(j=>data['f'+j]).map(j=>[j,fields[j],String(data['f'+j])]);
   const modal=document.createElement('dialog'),frame=document.createElement('iframe');
   modal.className='official';
   modal.setAttribute('aria-label',t('Official records|सरकारी अभिलेख'));
   frame.title=t('Bihar land records|बिहार भूमि अभिलेख');
-  frame.src='official.html?v=3.0.0&service='+id+'&lang='+(hi?'hi':'en');
+  frame.src='official.html?v=3.0.1&service='+id+'&lang='+(hi?'hi':'en');
   frame.referrerPolicy='no-referrer';
   const send=()=>frame.contentWindow?.postMessage({type:'bm-details',fields:details},location.origin);
   function receive(event){
@@ -64,7 +64,7 @@ function showRows(box,items,onPick){
 async function maujaPicker(){
   const q=values();
   openPanel(t('Choose revenue mauja|राजस्व मौजा चुनें'),
-    '<p>'+t('Use the Hindi name or revenue thana number from Apna Khata. You can also browse by location.|अपना खाता का हिन्दी मौजा नाम या राजस्व थाना संख्या भरें। स्थान चुनकर भी सूची देख सकते हैं।')+'</p>'+
+    '<p>'+t('Search by revenue thana number or name. English typing suggests similar Hindi names. Confirm the exact entry.|मौजा या राजस्व थाना संख्या भरें। अंग्रेज़ी में लिखने पर मिलते-जुलते हिन्दी नाम दिखेंगे। सही प्रविष्टि चुनें।')+'</p>'+
     '<div class="filters">'+[0,13,1,2,12].map((k,j)=>'<label>'+t(fields[k])+(j<3?'<select id=p'+k+'></select>':'<input id=p'+k+' maxlength=100 placeholder="'+(k===2?'जैसे नारायणपुर':'0042')+'">')+'</label>').join('')+
     '<button class=outline id=clearPlace>'+t('Reset|हटाएँ')+'</button></div><div class="row between"><span id=total role=status class=small>'+t('Loading…|लोड हो रहा है…')+'</span><button class=link onclick="showOfficial(\'ror\')">'+t('Check live RoR|अपना खाता देखें')+i('arrow')+'</button></div><div id=choices></div><button class=outline id=more hidden>'+t('Show more|और देखें')+'</button>');
   const box=$('#choices'),total=$('#total');
@@ -88,7 +88,8 @@ async function maujaPicker(){
       limit=50;
       const base=rows.filter(r=>(!d.value||r.d===d.value)&&(!div.value||r.division===div.value)&&(!c.value||r.circle===c.value));
       const name=Revenue.key(v.value),number=Revenue.thana(th.value);
-      matches=base.filter(r=>(!name||r.place.includes(name))&&(!number||r.numberKey.startsWith(number)));
+      const hint=Revenue.suggestionKey(name);
+      matches=base.filter(r=>(!name||r.place.includes(name)||Revenue.resembles(r,hint))&&(!number||r.numberKey.startsWith(number)));
       if(number||name){
         const rank=r=>Number(!!number&&number===r.numberKey)*2+Number(!!name&&name===r.place);
         matches.sort((a,b)=>rank(b)-rank(a));
@@ -97,7 +98,7 @@ async function maujaPicker(){
     }
     function circles(initial=''){
       const scope=rows.filter(r=>r.d===d.value&&(!div.value||r.division===div.value));
-      const found=scope.find(r=>r.c===initial);
+      const found=scope.find(r=>r.circle===initial);
       fill(c,unique(scope,'circle'),found?.circle);
       c.disabled=!d.value;
       filter();
@@ -111,11 +112,11 @@ async function maujaPicker(){
     v.value=q.f2||'';th.value=q.f12||'';
     changeDistrict(q.f13,q.f1);
     function resetSearch(){v.value='';th.value=''}
-    d.onchange=()=>{resetSearch();changeDistrict()};
-    div.onchange=()=>{resetSearch();circles()};
-    c.onchange=()=>{resetSearch();filter()};
+    d.onchange=()=>{if(c.value||div.value)resetSearch();changeDistrict()};
+    div.onchange=()=>{if(c.value)resetSearch();circles()};
+    c.onchange=filter;
     v.oninput=th.oninput=filter;
-    $('#clearPlace').onclick=()=>{d.value='';d.onchange()};
+    $('#clearPlace').onclick=()=>{d.value='';resetSearch();d.onchange()};
     more.onclick=()=>{limit+=50;draw()};
   }catch{total.textContent=t('Directory unavailable. Use live RoR or type the details.|सूची उपलब्ध नहीं है। अपना खाता देखें या विवरण भरें।')}
 }
@@ -137,22 +138,30 @@ function locationHints(){
     try{
       const rows=await villageData();
       if(!form.isConnected||line!==generation)return;
-      const blocks=new Set(rows.filter(r=>r.d===q.f0).map(r=>r.c));
+      const blocks=new Set(rows.filter(r=>r.d===q.f0).map(r=>r.circle));
       $('#circles').innerHTML=[...blocks].sort().map(x=>'<option>'+esc(x)+'</option>').join('');
       if(!suggest||(!q.f2&&!q.f12))return;
       const matches=Revenue.matching(rows,q,true);
-      const rank=r=>Number(!!q.f12&&r.numberKey===Revenue.thana(q.f12))*2+Number(!!q.f2&&r.place===Revenue.key(q.f2));
+      const number=Revenue.thana(q.f12),name=Revenue.key(q.f2);
+      const rank=r=>Number(!!number&&r.numberKey===number)*2+Number(!!name&&r.place===name);
       matches.sort((a,b)=>rank(b)-rank(a)||a.v.length-b.v.length);
       showRows($('#hints'),matches.slice(0,5),chooseRow);
+      if(matches.length&&Revenue.suggestionKey(name)){
+        const hint=document.createElement('span');
+        hint.className='small';
+        hint.textContent=t('Similar names · Choose the exact mauja and thana|मिलते-जुलते नाम · सही मौजा और थाना चुनें');
+        $('#hints').prepend(hint);
+      }
     }catch{ /* The form also accepts manual entries. */ }
   }
   form.addEventListener('restore',()=>refresh(false));
   form.addEventListener('input',e=>{
+    if(![v,th,d,c].includes(e.target)){$('#hints').replaceChildren();generation++;return}
     if(e.target===d){if(div.value||c.value){c.value='';v.value='';th.value=''}div.value=''}
     if(e.target===c&&div.value){div.value='';v.value='';th.value=''}
     if(e.target===v&&div.value){div.value='';th.value=''}
     if(e.target===th&&div.value){div.value='';v.value=''}
-    refresh(e.target===v||e.target===th||e.target===d||e.target===c);
+    refresh(true);
   });
 }
 function coverage(){
