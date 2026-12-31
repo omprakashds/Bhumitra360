@@ -40,18 +40,20 @@ def options(level):
 def current(level):
     return page.locator(prefix+names[level]+' option:checked').inner_text().strip()
 
-def choose(level, text):
+def choose(level, text, occurrence=0):
     dropdown = page.locator(prefix+names[level])
     choices = [v.strip() for v in dropdown.locator('option').all_text_contents()]
-    if choices.count(text) != 1:
+    indices=[i for i, value in enumerate(choices) if value==text]
+    if (level!=1 and len(indices)!=1) or occurrence>=len(indices):
         print('Skipped ambiguous selection', text, flush=True)
         return False
-    if current(level) == text:
+    target=indices[occurrence]
+    if current(level)==text and dropdown.evaluate('(el)=>el.selectedIndex')==target:
         return True
     time.sleep(delay)
     # Use the normal visible dropdown and wait for the public form to refresh.
     previous = page.locator(grid).inner_text() if page.locator(grid).count() else ''
-    dropdown.select_option(index=choices.index(text))
+    dropdown.select_option(index=target)
     # ASP.NET may refresh the contents of a table without replacing its node.
     try:
         page.wait_for_function("""([sel, previous]) => {
@@ -65,24 +67,33 @@ def choose(level, text):
         if page.locator(grid).count() and page.locator(grid).inner_text()==previous:
             return False
     check()
-    if current(level) != text:
+    if current(level)!=text or dropdown.evaluate('(el)=>el.selectedIndex')!=target:
         return False
     return True
 
 def collect():
     names=options(0)
-    first=os.environ.get('FIRST_DISTRICT','')
-    for district in names[names.index(first) if first else 0:]:
+    only=os.environ.get('DISTRICT_FILTER','')
+    only_division=os.environ.get('DIVISION_FILTER','')
+    for district in names:
+        if only and district!=only:
+            continue
         print('District:',district,flush=True)
         if choose(0,district) is False:
             continue
-        for division in options(1):
-            if choose(1,division) is False:
+        divisions=options(1)
+        for index,division in enumerate(divisions):
+            if only_division and division!=only_division:
+                continue
+            occurrence=divisions[:index].count(division)
+            print('Subdivision:',division,occurrence+1,flush=True)
+            if choose(1,division,occurrence) is False:
                 continue
             for circle in options(2):
                 if choose(2,circle) is False:
                     continue
-                if [current(i) for i in range(3)] != [district,division,circle]:
+                selected=page.locator(prefix+'SubDiv').evaluate('(el)=>Array.from(el.options).slice(0,el.selectedIndex).filter(o=>o.text.trim()===el.selectedOptions[0].text.trim()).length')
+                if selected!=occurrence or [current(i) for i in range(3)] != [district,division,circle]:
                     raise RuntimeError('Location changed during navigation')
                 table = page.locator(grid)
                 if not table.count() or not table.is_visible():
