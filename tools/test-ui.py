@@ -69,7 +69,17 @@ with sync_playwright() as e:
         assert p.locator('[name=f2]').input_value()=='नारायणपुर'
         assert p.locator('[name=f12]').input_value()=='0427'
         p.locator('.portal').first.click()
-        v.locator('#return').click()
+        v.locator('#jamSetup').click()
+        assert 'bhumitra-jamabandi.zip' in v.locator('#jamZip').get_attribute('href')
+        v.locator('#jamSetup').click()
+        v.locator('#jamPaste').click()
+        v.locator('#jamInput').fill('Jamabandi No.\tKhata No.\tRaiyat Name\tPlot No.\n0009\t8\tExample\t602')
+        v.locator('#jamProcess').click()
+        v.locator('.addJam').click()
+        p.locator('.jamReport').wait_for()
+        assert '0009' in p.locator('.jamReport').inner_text()
+        assert '0427' in p.locator('dialog .summary').inner_text()
+        p.locator('dialog .close').click()
         assert not errors,errors
         print('OK',width,flush=True)
         p.close()

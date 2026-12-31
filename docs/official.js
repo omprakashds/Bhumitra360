@@ -20,6 +20,10 @@ function show(){
   document.documentElement.lang=lang?'hi':'en';
   by('language').textContent=lang?'English':'हिन्दी';
   by('home').textContent=lang?'भूमि खोज':'Land search';
+  if(!embedded&&active==='bhumi'){
+    by('home').textContent=lang?'जमाबंदी आयात करें':'Import Jamabandi';
+    by('home').href='./?service=bhumi';
+  }else by('home').href='./';
   by('return').textContent=lang?'वापस':'Back';
   const nav=document.querySelector('nav');
   nav.replaceChildren();
@@ -47,6 +51,7 @@ function show(){
     by('views').append(frame);
   }
   frame.hidden=false;
+  transfer.onShow();
 }
 addEventListener('message',event=>{
   if(!embedded||event.source!==parent||event.origin!==location.origin||event.data?.type!=='bm-details')return;
@@ -55,6 +60,7 @@ addEventListener('message',event=>{
     [0,1,2,3,10,11,12,13].includes(x[0])&&typeof x[1]==='string'&&typeof x[2]==='string').slice(0,8);
   if(!by('plot').value)by('plot').value=locationFields.find(([id])=>id===3)?.[2]||'';
   drawDetails();
+  transfer.display();
 });
 let locationFields=[];
 const translated=([id,label,value])=>[label.split('|')[lang],value];
@@ -102,5 +108,7 @@ function mapView(){
   by('copyPlot').onclick=()=>copy(by('copyPlot'),by('plot').value.trim());
 }
 for(const id of ['plot','survey','sheet'])by(id).oninput=mapView;
-show();
-if(embedded)parent.postMessage({type:'bm-ready'},location.origin);
+document.addEventListener('DOMContentLoaded',()=>{
+  show();
+  if(embedded)parent.postMessage({type:'bm-ready'},location.origin);
+});

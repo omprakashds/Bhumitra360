@@ -20,9 +20,31 @@
 #details:not(:empty)::before{content:'Tap to copy';font-size:13px;color:#536277}
 html[lang=hi] #details:not(:empty)::before{content:'कॉपी करें'}
 @media(max-width:650px){header b{font-size:17px}header{gap:6px}body.embedded main{margin:8px}.bar{word-break:normal;overflow-wrap:anywhere}#details button{padding:4px 6px}}
-</style><link rel=stylesheet href="type.css?v=3.0.1"></head>
+</style><link rel=stylesheet href="type.css?v=3.0.1"><link rel=stylesheet href="jamabandi.css?v=3.1.0"></head>
 <body><header><b>BhuMitra <span>360</span></b><button id="language"></button><a href="./" id=home>Land search</a><button id=return>Back</button></header>
-<main><nav></nav><div id=details></div><p id=help></p><div class=bar><strong id=origin></strong><a target="_blank" rel="noopener noreferrer" id=direct></a></div>
+<main><nav></nav><div id=details></div><p id=help></p><div id=transfer hidden>
+  <div class=jamTools>
+    <div role=status><strong id=jamState></strong><small id=jamStatus></small></div>
+    <button id=jamReview hidden></button><button id=jamAuto hidden></button>
+    <button id=jamPaste></button><button id=jamSetup></button><button id=jamToggle hidden></button>
+  </div>
+  <div id=jamInstall hidden>
+    <p id=jamGuide></p>
+    <a id=jamZip href="bhumitra-jamabandi.zip?v=1.0.0" download="bhumitra-jamabandi.zip"></a>
+    <a id=jamSource href="https://github.com/omprakashds/Bhumitra360/tree/main/extension" target="_blank" rel="noopener noreferrer"></a>
+  </div>
+  <div id=jamManual hidden>
+    <p id=jamInstructions></p>
+    <textarea maxlength=200000 id=jamInput autocomplete=off spellcheck=false></textarea>
+    <div class=jamTools><button id=jamProcess></button><button id=jamClear></button></div>
+    <div id=jamError role=alert></div>
+  </div>
+  <div id=jamList hidden>
+    <p id=jamWarning role=status></p>
+    <div id=jamRows></div><button id=jamClose></button>
+  </div>
+</div>
+<div class=bar><strong id=origin></strong><a target="_blank" rel="noopener noreferrer" id=direct></a></div>
 <div id=views>
   <div id=map hidden>
     <h2 id=mapTitle></h2><p id=mapIntro></p>
@@ -36,4 +58,4 @@ html[lang=hi] #details:not(:empty)::before{content:'कॉपी करें'}
     <a id=launch target=_blank rel="noopener noreferrer"></a>
   </div>
 </div><small id=note></small></main>
-<script src="official.js?v=3.0.1"></script></body></html>
+<script src="jamabandi.js?v=3.1.0"></script><script src="official.js?v=3.1.0"></script><script src="transfer.js?v=3.1.0"></script></body></html>

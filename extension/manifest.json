@@ -1,0 +1,18 @@
+{
+  "manifest_version": 3,
+  "name": "BhuMitra 360 · Jamabandi transfer",
+  "description": "Bring visible Bihar Bhumi result rows into the open BhuMitra 360 viewer after a manual search.",
+  "version": "1.0.0",
+  "content_scripts": [
+    {
+      "matches": [
+        "https://emutation.bihar.gov.in/biharBhumireport/ViewJamabandi*",
+        "https://emutation.bihar.gov.in/biharbhumireport/ViewJamabandi*",
+        "https://emutation.bihar.gov.in/BiharBhumiReport/ViewJamabandi*"
+      ],
+      "all_frames": true,
+      "run_at": "document_idle",
+      "js": ["jamabandi.js", "bridge.js"]
+    }
+  ]
+}

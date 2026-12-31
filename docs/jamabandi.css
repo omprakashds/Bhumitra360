@@ -1,0 +1,32 @@
+#transfer [hidden],#transfer[hidden]{display:none!important}
+#transfer{background:#f2f1ff;border:1px solid #dfdef6;border-radius:12px;padding:10px 14px;margin:10px 0 14px;line-height:1.5}
+#transfer button,#transfer a{font-size:13px;padding:8px 11px;line-height:1.4}
+#transfer p{margin:10px 0 8px;font-size:14px}
+.jamTools{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.jamTools>div{margin-right:auto}
+#jamState{color:#352f92;font-size:14px}
+#jamStatus{display:block}
+#jamInput{display:block;box-sizing:border-box;width:100%;padding:10px;min-height:80px;margin:8px 0;font:inherit;font-size:16px;border:1px solid #c9cfe1;border-radius:9px}
+#jamInstall a{display:inline-block;margin:4px 6px 4px 0}
+#jamZip,#jamReview,.addJam,#jamProcess{background:#443bb7;color:white;border-color:#443bb7}
+#jamRows{max-height:min(45dvh,460px);overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable;margin-bottom:8px}
+#jamRows article,.jamReport{border-radius:10px;background:white;border:1px solid #d7dfeb;padding:12px;margin:7px 0}
+#jamRows dl,.jamReport dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(145px,100%),1fr));gap:10px;margin:0 0 12px}
+#jamRows dt,.jamReport dt{font-size:12px;color:#515e74}
+#jamRows dd,.jamReport dd{font-size:15px;line-height:1.5;font-weight:600;margin:3px 0 0;overflow-wrap:anywhere}
+#jamError,.jamMismatch{font-size:14px;color:#863417;font-weight:600}
+#jamError:not(:empty){padding:8px 0}
+.jamReport{background:#effaf6;border-color:#bedaD2;margin:14px 0;padding:14px}
+.jamReport h3{margin:0 0 8px;color:#06644e;font-size:17px}
+.jamReport p{margin:6px 0;font-size:13px;color:#41635d}
+.jamReport a{justify-content:start;color:#463ac2;font-size:13px}
+@media(max-width:640px){
+ #transfer{padding:9px}
+ .jamTools>div{width:100%}
+ #jamStatus{display:inline;padding-left:7px}
+ #transfer button{font-size:12px;padding:7px 9px}
+ #jamRows dl,.jamReport dl{grid-template-columns:1fr 1fr}
+ #jamRows article{padding:9px}
+ #transfer p{font-size:13px}
+}
+@media print{.jamReport{break-inside:avoid}}

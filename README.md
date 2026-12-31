@@ -10,7 +10,20 @@ Use **Choose revenue mauja** on the plot or raiyat tab. Filter by district, subd
 - [RoR Bihar](https://land.bihar.gov.in/Ror2025/ViewRor.aspx) displays the Apna Khata form. Compare the mauja and revenue thana in its table.
 - [BhuNaksha](https://bhunaksha.bihar.gov.in/index.jsp) opens separately because the map blocks embedding. Use the checklist and copy the plot number across. Confirm the survey and sheet in the official map.
 
-Tap a value above a form to copy it. Government forms keep their own session while switching tabs inside the viewer. They cannot be automatically filled or read by the GitHub Pages site. BhuMitra does not request, store or relay security codes. If the form is blocked or a browser restricts third-party cookies, open the official site in a new tab and complete verification there. Closing the viewer discards the displayed forms and map checklist. A report saves your own notes only when requested.
+Tap a value above a form to copy it. Government forms keep their own session while switching tabs inside the viewer. The GitHub Pages site cannot directly read a cross-origin government form. BhuMitra does not request, store or relay security codes. If the form is blocked or a browser restricts third-party cookies, open the official site in a new tab and complete verification there. Closing the viewer discards the displayed forms and map checklist. A report saves your own notes only when requested.
+
+## Import Jamabandi results
+
+1. On a desktop, [download the BhuMitra add-on](https://omprakashds.github.io/Bhumitra360/bhumitra-jamabandi.zip) and unzip it. Review the contents before installation. This is a locally loaded extension and is not distributed via the Chrome Web Store.
+2. In Chrome open `chrome://extensions` or in Edge open `edge://extensions`. Enable Developer mode and click **Load unpacked**. Select the extracted folder containing `manifest.json`. Keep this folder on the computer. Reload BhuMitra.
+3. [Open Bihar Bhumi in BhuMitra](https://omprakashds.github.io/Bhumitra360/?service=bhumi). Check for **Auto transfer on**. Search manually in the embedded form, including the security code. The results panel automatically shows up to 100 recognised rows on the visible page. It refreshes when the table changes. Use **Pause** to stop. Separate government tabs, hidden rows, other portals and full record popups are outside its scope.
+4. Compare the selected mauja, thana, raiyat and identifiers. The list may omit location or plot details. Choose **Add to report** on the correct row. Conflicting fields block the merge. Use a new report for another property. Check the result against the full government register before using **Save on device**.
+
+On a phone or without the add-on, copy the table with column headings and choose **Paste results**. Paste tab-separated columns, or paste a single record with one labelled field per line, for example `Jamabandi No. : 0019` and `Khata No. : 73` on separate lines. Do not paste a search form, security code or sensitive identification details. An unrecognised table leaves the report unchanged.
+
+The add-on uses a Manifest V3 content script limited to the official Jamabandi page embedded inside the BhuMitra origin. It transfers allowlisted result cells via browser messages. It has no background process, storage or network requests. It does not read form values or automate verification. It keeps no copy of the transfer. The viewer retains rows in memory until it closes. Saving a report can store a selected raiyat name and record identifiers in this browser. A transfer does not verify identity or title.
+
+The downloadable package includes `extension/manifest.json`, `extension/bridge.js` and `docs/jamabandi.js`. Rebuild it using `python tools/pack-jamabandi.py` after changes. CI checks the package against source and tests its operation with a synthetic cross-origin results page in an isolated Chromium profile. The test sends no queries to Bihar Bhumi. If Bihar Bhumi changes table headings or navigation, review an anonymised layout and update the parser tests.
 
 ## Try a search
 

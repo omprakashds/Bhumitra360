@@ -88,8 +88,8 @@ test('Negative and request wording stays in context, separate Hindi order page',
   assert.equal(groups[1].items[0].page,2);
 });
 test('Browser scripts parse',()=>{
-  const parts=['analysis','revenue','lookup','app','scan'].map(n=>readFileSync('docs/'+n+'.js','utf8'));
-  new Function(readFileSync('docs/official.js','utf8'));
+  const parts=['analysis','revenue','jamabandi','lookup','app','scan'].map(n=>readFileSync('docs/'+n+'.js','utf8'));
+  new Function(['jamabandi','official','transfer'].map(n=>readFileSync('docs/'+n+'.js','utf8')).join('\n'));
   new Function(parts.join('\n'));
 });
 test('Report renders matching field names and CNR dates in both languages',async()=>{
@@ -115,4 +115,56 @@ test('Report renders matching field names and CNR dates in both languages',async
     await api.loadPublic({f9:'BRHC01'+key});
     assert.ok(nodes['#cnr'].innerHTML.includes(shard[key][0]));
   }
+});
+
+const J=require('../docs/jamabandi.js');
+const table='क्रम सं०\tरैयत का नाम\tअभिभावक\tभाग बर्तमान\tपृष्ट संख्या बर्तमान\tजमाबन्दी संख्या\tकम्प्यूटरीकृत जमाबन्दी संख्या\tखाता सं०\tदेखें\n'+
+            '1\tनमूना एक\tPrivate A\t03\t९\t१८९\t000000012345\t0012\tView\n2\tनमूना दो\tPrivate B\t04\t10\t१९०\t000000012346\t0013';
+test('Jamabandi table keeps identities, Hindi digits and blank action cells separate',()=>{
+  const rows=J.parse(table);
+  assert.equal(rows.length,2);
+  assert.deepEqual(rows[0],{f4:'नमूना एक',part:'03',page:'९',f11:'१८९',digital:'000000012345',f10:'0012'});
+  assert.equal(rows[1].f11,'१९०');
+  assert.equal(rows[1].f10,'0013');
+  assert.equal(JSON.stringify(rows).includes('Private'),false);
+  assert.equal(J.parse('Jamabandi No.\tKhata No.\tRaiyat Name\tPlot No.\tArea\n0009\t8\tSample\t602/4\t27 decimals')[0].f3,'602/4');
+  assert.equal(J.parse('भाग वर्तमान\tपृष्ठ संख्या\tखाता संख्या\tरैयत का नाम\n1\t2\t3\tनमूना')[0].page,'2');
+});
+test('Single labelled record and hostile or ambiguous input',()=>{
+  assert.deepEqual(J.parse('जमाबंदी संख्या : 0101\nखेसरा : 34/5\nरकबा : 25 डिसमिल\nराजस्व थाना : ०४२७\nमोबाइल : 0000000000'),
+    [{f11:'0101',f3:'34/5',area:'25 डिसमिल',f12:'०४२७'}]);
+  for(const s of ['1\t2\t3\t4','सुरक्षा कोड : 12\nखाता : 6','Jamabandi: 9\nJamabandi: 10\nRaiyat: Example',
+    'खाता\tजमाबंदी\tखाता\n1\t2\t3','Raiyat\tJamabandi\n<img onerror=example>\t4','Jamabandi\tKhata\tPlot\n7\t8',
+    'Security code\tMobile\tPassword\tJamabandi\n000\t111\t222\t333']){
+    assert.deepEqual(J.parse(s),[]);
+  }
+  assert.deepEqual(J.sanitize({f11:'0001',f10:'16',secret:'x',url:'http://example.org',f4:'<i>H</i>'}),{f11:'0001',f10:'16'});
+});
+test('Selected row populates a draft, preserves saved report notes and prevents conflicting merges',()=>{
+  const [a,b]=J.parse(table);
+  const q={data:{f0:'Rohtas',f11:'189',f12:'0427'},status:{2:1},notes:{0:'Original'},id:736,tab:5};
+  const out=J.merge(q,a,'automatic','2027-01-01T00:00:00Z');
+  assert.equal(out.data.f11,'189');
+  assert.equal(out.data.f12,'0427');
+  assert.equal(out.data.f4,'नमूना एक');
+  assert.equal(out.jamabandi.row.f11,'१८९');
+  assert.equal(out.status[0],2);
+  assert.equal(out.status[2],1);
+  assert.equal(out.notes[0],'Original');
+  assert.equal(q.data.f4,undefined);
+  assert.equal(J.merge(q,b,'automatic','x'),null);
+  assert.equal(J.merge({...q,sample:true},a,'paste','x'),null);
+  assert.equal(J.merge(q,a,'unsupported','x'),null);
+  assert.equal(J.merge(out,{...a,digital:'00041'},'paste','x'),null);
+  assert.deepEqual(J.differences({f3:'602'},{f3:'602/2'}),['f3']);
+});
+test('Extension is limited to the Jamabandi results view and requests no privileged APIs',()=>{
+  const manifest=require('../extension/manifest.json');
+  assert.equal(manifest.manifest_version,3);
+  assert.equal(manifest.permissions,undefined);
+  assert.equal(manifest.host_permissions,undefined);
+  assert.equal(manifest.background,undefined);
+  const script=manifest.content_scripts[0];
+  assert.ok(script.matches.every(x=>x.toLowerCase()==='https://emutation.bihar.gov.in/biharbhumireport/viewjamabandi*'));
+  assert.doesNotMatch(readFileSync('extension/bridge.js','utf8'),/fetch\(|XMLHttpRequest|document\.cookie|localStorage|\.value\b/);
 });

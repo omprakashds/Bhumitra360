@@ -24,17 +24,28 @@ function officialLinks(fromReport){
     [0,10,1].map(j=>'<button type=button onclick="showOfficial(\''+serviceIds[j]+'\','+fromReport+')">'+i(sources[j][3])+t(sources[j][0])+i('arrow')+'</button>').join('')+'</div>';
 }
 function showOfficial(id,fromReport=false){
-  const data=fromReport?current.data:values();
+  const original=fromReport?structuredClone(current):{data:values(),tab,notes:{},status:{}};
+  const data=original.data;
   const details=[0,13,1,2,12,3,10,11].filter(j=>data['f'+j]).map(j=>[j,fields[j],String(data['f'+j])]);
   const modal=document.createElement('dialog'),frame=document.createElement('iframe');
   modal.className='official';
   modal.setAttribute('aria-label',t('Official records|सरकारी अभिलेख'));
   frame.title=t('Bihar land records|बिहार भूमि अभिलेख');
-  frame.src='official.html?v=3.0.1&service='+id+'&lang='+(hi?'hi':'en');
+  frame.src='official.html?v=3.1.0&service='+id+'&lang='+(hi?'hi':'en');
   frame.referrerPolicy='no-referrer';
   const send=()=>frame.contentWindow?.postMessage({type:'bm-details',fields:details},location.origin);
   function receive(event){
-    if(event.origin!==location.origin||event.source!==frame.contentWindow)return;
+    if(!modal.open||event.origin!==location.origin||event.source!==frame.contentWindow)return;
+    if(event.data?.type==='bm-jam-select'){
+      const next=Jamabandi.merge(original,event.data.record,event.data.method,new Date().toISOString());
+      if(!next){
+        frame.contentWindow.postMessage({type:'bm-jam-conflict'},location.origin);
+        return;
+      }
+      modal.close();
+      report(next);
+      return;
+    }
     if(event.data?.type==='bm-close')modal.close();
     if(event.data?.type==='bm-ready')send();
   }

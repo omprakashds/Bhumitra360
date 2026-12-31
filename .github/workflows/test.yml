@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['docs/**', 'tools/test*', '.github/workflows/test.yml']
+    paths: ['docs/**', 'extension/**', 'tools/pack-jamabandi.py', 'tools/test*', '.github/workflows/test.yml']
 permissions:
   contents: read
 jobs:
@@ -19,7 +19,10 @@ jobs:
           node-version: '22'
       - run: node --test tools/test.cjs
       - run: python -m pip install playwright==1.55.0
+      - run: python tools/pack-jamabandi.py --check
       - run: python tools/test-ui.py
+      - run: python -m playwright install chromium --no-shell
+      - run: python tools/test-transfer.py
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
