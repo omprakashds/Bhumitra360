@@ -13,17 +13,6 @@ def pack(name, data):
     raw = json.dumps(data, ensure_ascii=False, separators=(',', ':')).encode()
     (target / (name+'.bin')).write_bytes(gzip.compress(raw, mtime=0))
 
-villages = []
-for path in sorted(root.glob('lgd-*.json')):
-    d, circles = json.loads(path.read_text())
-    for s, rows in circles.items():
-        for name, code, native, status in rows:
-            assert code.isdecimal()
-            villages.append([d,s,name,code])
-assert len(villages) == 48927
-print('Village entries',len(villages))
-pack('villages',villages)
-
 cases = [{} for _ in range(10)]
 for year in [2024,2025,2026]:
     for key, date in json.loads((root / f'hc-{year}.json').read_text()):

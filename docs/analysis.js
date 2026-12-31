@@ -14,16 +14,16 @@ const Land = (() => {
     f3:'plot|kh[ae]s(?:a)?ra|खेसरा|खसरा|प्लॉट|प्लाट',f4:'name of raiyat|raiyat|रैयत|भूमिधारी',
     f7:'(?:sale\\s+)?deed|केवाला|दस्तावेज',f8:'petitioner|appellant|याचिकाकर्ता',
     f9:'civil writ jurisdiction case|C\\.?W\\.?J\\.?C\\.?|CNR|case|वाद|मुकदमा',
-    f10:'khata|खाता',f11:'jamabandi|जमाबन्दी|जमाबंदी',area:'area|rakba|रकबा|क्षेत्रफल'
+    f10:'khata|खाता',f11:'jamabandi|जमाबन्दी|जमाबंदी',f12:'revenue\\s+thana|राजस्व\\s*थाना',f13:'sub[ -]?division|अनुमंडल',area:'area|rakba|रकबा|क्षेत्रफल'
   };
-  const sep=/(?![\p{L}\p{M}])[ \t]*(?:(?:ka|का|की|के)[ \t]+)?(?:name|नाम|numbers?|nos?|संख्या|सं०|सं|नं|न०|नंबर|क्रमांक)?[ \t:：–—#.-]*/u;
+  const sep=/(?![\p{L}\p{M}])[ \t]*(?:(?:ka|का|की|के)[ \t]+)?(?:name|नाम|numbers?|nos?|संख्या|सं0(?=[ \t.:])|सं|नं|न0(?=[ \t.:])|नंबर|क्रमांक)?[ \t:：–—#.-]*/u;
   const stop=new RegExp('[ \\t]+(?:'+Object.values(labels).join('|')+'|थाना|पिता|पति|father|s/o|thana|p\\.s\\.|under|in the|at the|block|measuring|within|respondent)(?=[\\s:.-]|$)','iu');
   function extract(pages,list){
     let hits={};
     pages.forEach((raw,j)=>{
       const text=digits(raw).slice(0,150000).replace(/[\u200c\u200d]/g,'');
       for(const [key,label] of Object.entries(labels)){
-        const named=['f0','f1','f2','f4','f8'].includes(key);
+        const named=['f0','f1','f2','f4','f8','f13'].includes(key);
         let body=named?/[\p{L}\p{M}][\p{L}\p{M} \t-]{0,59}/u:/\d+(?:[/-]\d+)*(?:\([A-Za-zक-ह]\)|[a-zA-Z])?(?![\p{L}\p{M}\d])/u;
         if(key==='area')body=/\d{1,8}(?:[.]\d+)?(?:[ \t]*(?:acres?|decimals?|dismil|katha|dhur|sq\.?\s*(?:ft|m)|hectares?|डिसमिल|एकड़|कट्ठा|धुर|हेक्टेयर|डी०))?/;
         if(key==='f9')body=/(?:[A-Z]{4}[A-Z0-9]{12}\b|\d{1,8}(?:[ \t]*(?:of|\/|-|सन)[ \t]*\d{4})?)/;

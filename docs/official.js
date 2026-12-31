@@ -36,6 +36,7 @@ function show(){
   by('direct').href=item[2];
   by('direct').textContent=lang?'अलग टैब में खोलें ↗':'Open in new tab ↗';
   by('note').textContent=lang?'यदि फॉर्म न खुले तो अलग टैब में खोलें। एक ही टैब में सत्यापन पूरा करें। भूमित्र सुरक्षा कोड नहीं पढ़ता या सहेजता है।':'If a form is unavailable, open it in a new tab and complete the check there. BhuMitra cannot read or save security codes.';
+  if(active==='map')mapView();
   for(const frame of by('views').children)frame.hidden=true;
   let frame=by(active);
   if(!frame){
@@ -49,12 +50,52 @@ function show(){
 }
 addEventListener('message',event=>{
   if(!embedded||event.source!==parent||event.origin!==location.origin||event.data?.type!=='bm-details')return;
+  if(!Array.isArray(event.data.fields))return;
+  locationFields=event.data.fields.filter(pair=>Array.isArray(pair)&&pair.length===2&&pair.every(x=>typeof x==='string')).slice(0,14);
+  if(!by('plot').value)by('plot').value=locationFields.find(([name])=>/^(Plot |खेसरा)/.test(name))?.[1]||'';
+  if(active==='map')mapView();
   by('details').replaceChildren();
-  for(const pair of event.data.fields.slice(0,14)){
+  for(const pair of locationFields){
     const chip=document.createElement('button');
     chip.textContent=pair[0]+' · '+pair[1];
     chip.onclick=async()=>{try{await navigator.clipboard.writeText(pair[1]);chip.textContent='✓ '+pair[0]+' · '+pair[1]}catch{prompt(pair[0],pair[1])}};
     by('details').append(chip);
   }
 });
+let locationFields=[];
+function mapView(){
+  const label=(id,en,hi)=>by(id).textContent=lang?hi:en;
+  label('mapTitle','Find the same plot on BhuNaksha','भू नक्शा पर यही खेसरा खोजें');
+  label('mapIntro','The map opens in a separate tab. Keep this checklist here and match the location on the official map. Fill in any survey and sheet details you know.','नक्शा अलग टैब में खुलेगा। नीचे दिए विवरण वहाँ मिलाएँ। सर्वे और शीट की जानकारी हो तो यहाँ भरें।');
+  label('surveyLabel','Survey','सर्वे');
+  by('survey').options[0].textContent=lang?'चुनें':'Select';
+  label('sheetLabel','Sheet no.','शीट संख्या');
+  label('plotLabel','Plot no.','खेसरा संख्या');
+  by('launch').href=gov.map[2];
+  label('launch','Open BhuNaksha ↗','भू नक्शा खोलें ↗');
+  label('note','Only the official map displays plot boundaries. These notes last until you close this viewer.','भूखंड की सीमा सरकारी नक्शे पर देखें। यहाँ की टिप्पणियाँ विंडो बंद करने तक रहेंगी।');
+  const parts=locationFields.filter(([name])=>!/^(Plot |खेसरा|Khata |खाता|Jamabandi |जमाबंदी)/.test(name));
+  for(const k of ['survey','sheet','plot']){
+    const value=by(k).value.trim();
+    if(value)parts.push([by(k+'Label').textContent,value]);
+  }
+  const lines=parts.map(pair=>pair.join(' · '));
+  const box=by('mapChecklist');
+  box.replaceChildren();
+  for(const line of lines){
+    const p=document.createElement('p');p.textContent=line;box.append(p);
+  }
+  label('copyPlot','Copy plot no.','खेसरा कॉपी करें');
+  label('copyMap','Copy all details','पूरा विवरण कॉपी करें');
+  by('copyMap').hidden=!lines.length;
+  by('copyPlot').hidden=!by('plot').value.trim();
+  async function copy(button,value){
+    try{await navigator.clipboard.writeText(value);button.textContent=lang?'✓ कॉपी हो गया':'✓ Copied'}
+    catch{prompt(button.textContent,value)}
+  }
+  by('copyMap').onclick=()=>copy(by('copyMap'),lines.join('\n'));
+  by('copyPlot').onclick=()=>copy(by('copyPlot'),by('plot').value.trim());
+}
+for(const id of ['plot','survey','sheet'])by(id).oninput=mapView;
 show();
+if(embedded)parent.postMessage({type:'bm-ready'},location.origin);

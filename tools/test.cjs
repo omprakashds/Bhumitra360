@@ -6,11 +6,31 @@ const L = require('../docs/analysis.js');
 const refs = require('../docs/references.json');
 const districts = readFileSync('docs/app.js','utf8').match(/const districts='([^']+)'/)[1].split(',');
 const data=k=>JSON.parse(gunzipSync(readFileSync('docs/data/'+k+'.bin')));
-test('Village directory covers Bihar, including district aliases',()=>{
-  let v=data('villages');
-  assert.equal(v.length,48927);
-  assert.deepEqual(new Set(v.map(([d])=>L.district(d,districts))),new Set(districts));
-  assert.ok(v.find(row=>row[2].toLowerCase()==='narayanpur'));
+const Revenue=require('../docs/revenue.js');
+test('RoR keeps the published location hierarchy and thana numbers',()=>{
+  const raw=data('revenue');
+  const rows=Revenue.expand(raw,districts);
+  assert.ok(rows.length>=9203);
+  assert.equal(new Set(raw.map(x=>x[0])).size,new Set(rows.map(r=>r.d)).size);
+  assert.equal(new Set(raw.map(x=>x.slice(0,3).join('/'))).size,raw.length);
+  assert.ok(rows.every(r=>r.d&&r.c&&r.division&&r.v&&r.thana));
+  const q={f0:'Bhagalpur',f1:'नाथनगर',f2:'इंगलिश'};
+  const matches=Revenue.matching(rows,q);
+  for(const n of ['0361','0362','0363'])assert.ok(matches.some(m=>m.thana===n));
+  const hit=Revenue.matching(rows,{...q,f12:'३६२'});
+  assert.equal(hit.length,1);
+  assert.equal(Revenue.query(hit[0]).f12,'0362');
+  assert.equal(Revenue.matching(rows,{...q,f13:'दूसरा'}).length,0);
+  assert.equal(Revenue.matching(rows,{f2:'123456'}).length,0);
+  assert.ok(Revenue.matching(rows,{f0:'Bhagalpur',f2:'इंग',f12:'036'},true).length>=3);
+});
+test('Only explicitly labelled revenue thana is extracted',()=>{
+  const result=L.extract(['थाना संख्या 99, राजस्व थाना सं० ०३६२, अनुमंडल भागलपुर, खेसरा 602'],districts);
+  assert.equal(result.f12.length,1);
+  assert.equal(result.f12[0].value,'0362');
+  assert.equal(result.f13[0].value,'भागलपुर');
+  assert.equal(result.f3[0].value,'602');
+  assert.equal(L.extract(['Police thana 101, थाना 42'],districts).f12,undefined);
 });
 test('Decision date shards have valid keys and dates',()=>{
   let count=0;
@@ -52,7 +72,8 @@ test('Negative and request wording stays in context, separate Hindi order page',
   assert.equal(groups[1].items[0].page,2);
 });
 test('Browser scripts parse',()=>{
-  const parts=['analysis','lookup','app','scan'].map(n=>readFileSync('docs/'+n+'.js','utf8'));
+  const parts=['analysis','revenue','lookup','app','scan'].map(n=>readFileSync('docs/'+n+'.js','utf8'));
+  new Function(readFileSync('docs/official.js','utf8'));
   new Function(parts.join('\n'));
 });
 test('Report renders matching field names and CNR dates in both languages',async()=>{
@@ -60,14 +81,15 @@ test('Report renders matching field names and CNR dates in both languages',async
   for(const locale of [0,1]){
     const nodes={'#records':{},'#cnr':{},'#locality':{}};
     const context={
-      Land:L,districts,$:q=>nodes[q],esc:String,i:()=>'',
+      Land:L,Revenue,districts,$:q=>nodes[q],esc:String,i:()=>'',
       fields:['District|जिला','Circle|अंचल','Mauja|मौजा','Plot|खेसरा'],
       t:s=>s.split('|')[locale],
       fetch:async()=>({ok:true,json:async()=>refs})
     };
     const api=require('node:vm').runInNewContext(src+'\n;({loadPublic,dataCache})',context);
-    api.dataCache.set('villages',Promise.resolve([['Gaya','Sample','Budhi','123456']]));
+    api.dataCache.set('revenue',Promise.resolve([['गया','गया','गया [001]',[['बुधी','0123']]]]));
     await api.loadPublic({f0:'Gaya',f3:'1132'});
+    assert.match(nodes['#locality'].innerHTML,/थाना 0123/);
     assert.match(nodes['#records'].innerHTML,/CWJC 1668\/2023/);
     assert.ok(nodes['#records'].innerHTML.includes(locale?'खेसरा':'Plot'));
     await api.loadPublic({f0:'Patna',f2:'Sarhan'});

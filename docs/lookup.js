@@ -2,7 +2,7 @@
 const dataCache = new Map();
 function getData(key){
   if(!dataCache.has(key)) dataCache.set(key,(async()=>{
-    const response=await fetch(key==='refs'?'references.json':'data/'+key+'.bin');
+    const response=await fetch(key==='refs'?'references.json':'data/'+key+'.bin'+(key==='revenue'?'?v=3.0.0':''));
     if(!response.ok)throw Error('Download unavailable');
     if(key==='refs')return response.json();
     return new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).json();
@@ -11,58 +11,158 @@ function getData(key){
 }
 let directoryData;
 async function villageData(){
-  if(!directoryData){
-    const rows=await getData('villages');
-    const names=new Map();
-    directoryData=rows.map(([d,c,v,code])=>{
-      if(!names.has(d))names.set(d,Land.district(d,districts));
-      return {d:names.get(d),c,v,code,place:Land.norm(v),block:Land.norm(c)};
-    });
-  }
+  if(!directoryData)directoryData=Revenue.expand(await getData('revenue'),districts);
   return directoryData;
 }
-function villageRows(rows,q,partial=false){
-  const circle=Land.norm(q.f1),place=Land.norm(q.f2);
-  if(!circle&&!place&&!q.f0)return [];
-  return rows.filter(row=>(!q.f0||q.f0===row.d)&&
-    (!circle||row.block===circle)&&
-    (!place||row.code===place||(partial?row.place.startsWith(place):row.place===place)));
+const serviceIds={0:'bhumi',1:'map',10:'ror'};
+function portalAction(url,fromReport){
+  const id=serviceIds[sources.findIndex(item=>item[2]===url)];
+  return id?' onclick="if(!event.ctrlKey&&!event.metaKey&&!event.shiftKey){showOfficial(\''+id+'\','+fromReport+');return false}"':'';
+}
+function officialLinks(fromReport){
+  return '<div class="services noPrint"><strong>'+t('Official records|सरकारी अभिलेख')+'</strong>'+
+    [0,10,1].map(j=>'<button type=button onclick="showOfficial(\''+serviceIds[j]+'\','+fromReport+')">'+i(sources[j][3])+t(sources[j][0])+i('arrow')+'</button>').join('')+'</div>';
+}
+function showOfficial(id,fromReport=false){
+  const data=fromReport?current.data:values();
+  const details=[0,13,1,2,12,3,10,11].filter(j=>data['f'+j]).map(j=>[t(fields[j]),String(data['f'+j])]);
+  const modal=document.createElement('dialog'),frame=document.createElement('iframe');
+  modal.className='official';
+  modal.setAttribute('aria-label',t('Official records|सरकारी अभिलेख'));
+  frame.title=t('Bihar land records|बिहार भूमि अभिलेख');
+  frame.src='official.html?v=3.0.0&service='+id+'&lang='+(hi?'hi':'en');
+  frame.referrerPolicy='no-referrer';
+  const send=()=>frame.contentWindow?.postMessage({type:'bm-details',fields:details},location.origin);
+  function receive(event){
+    if(event.origin!==location.origin||event.source!==frame.contentWindow)return;
+    if(event.data?.type==='bm-close')modal.close();
+    if(event.data?.type==='bm-ready')send();
+  }
+  window.addEventListener('message',receive);
+  frame.onload=send;
+  modal.onclose=()=>{window.removeEventListener('message',receive);modal.remove()};
+  modal.append(frame);
+  document.body.append(modal);
+  modal.showModal();
+}
+function chooseRow(row){
+  const form=$('form');
+  for(const [k,v] of Object.entries(Revenue.query(row)))form.elements[k].value=v;
+  form.querySelector('input').setCustomValidity('');
+  form.dispatchEvent(new Event('restore'));
+}
+function showRows(box,items,onPick){
+  box.replaceChildren();
+  for(const row of items){
+    const button=document.createElement('button');
+    button.type='button';
+    button.innerHTML='<span><b>'+esc(row.v)+'</b><small>'+esc([row.circle,row.division,row.d].join(' · '))+'</small></span><strong>'+t('Thana |थाना ')+esc(row.thana)+'</strong>';
+    button.onclick=()=>onPick(row);
+    box.append(button);
+  }
+}
+async function maujaPicker(){
+  const q=values();
+  openPanel(t('Choose revenue mauja|राजस्व मौजा चुनें'),
+    '<p>'+t('Use the Hindi name or revenue thana number from Apna Khata. You can also browse by location.|अपना खाता का हिन्दी मौजा नाम या राजस्व थाना संख्या भरें। स्थान चुनकर भी सूची देख सकते हैं।')+'</p>'+
+    '<div class="filters">'+[0,13,1,2,12].map((k,j)=>'<label>'+t(fields[k])+(j<3?'<select id=p'+k+'></select>':'<input id=p'+k+' maxlength=100 placeholder="'+(k===2?'जैसे नारायणपुर':'0042')+'">')+'</label>').join('')+
+    '<button class=outline id=clearPlace>'+t('Reset|हटाएँ')+'</button></div><div class="row between"><span id=total role=status class=small>'+t('Loading…|लोड हो रहा है…')+'</span><button class=link onclick="showOfficial(\'ror\')">'+t('Check live RoR|अपना खाता देखें')+i('arrow')+'</button></div><div id=choices></div><button class=outline id=more hidden>'+t('Show more|और देखें')+'</button>');
+  const box=$('#choices'),total=$('#total');
+  try{
+    const rows=await villageData();
+    if(!box.isConnected)return;
+    const d=$('#p0'),div=$('#p13'),c=$('#p1'),v=$('#p2'),th=$('#p12'),more=$('#more');
+    function fill(select,items,initial='',label=x=>x){
+      select.replaceChildren(new Option(t('All|सभी'),''));
+      for(const item of items)select.add(new Option(label(item),item));
+      if(items.includes(initial))select.value=initial;
+    }
+    const unique=(list,k)=>[...new Set(list.map(row=>row[k]))].sort((a,b)=>a.localeCompare(b,'hi'));
+    let matches,limit=50;
+    function draw(){
+      showRows(box,matches.slice(0,limit),row=>{chooseRow(row);D.close()});
+      more.hidden=matches.length<=limit;
+      total.textContent=matches.length?Math.min(limit,matches.length)+' / '+matches.length+' '+t('maujas|मौजे'):t('No match in this list. Try RoR or enter your details manually.|सूची में मिलान नहीं मिला। अपना खाता देखें या विवरण खुद भरें।');
+    }
+    function filter(){
+      limit=50;
+      const base=rows.filter(r=>(!d.value||r.d===d.value)&&(!div.value||r.division===div.value)&&(!c.value||r.circle===c.value));
+      const name=Revenue.key(v.value),number=Revenue.thana(th.value);
+      matches=base.filter(r=>(!name||r.place.includes(name))&&(!number||r.numberKey.startsWith(number)));
+      if(number||name){
+        const rank=r=>Number(!!number&&number===r.numberKey)*2+Number(!!name&&name===r.place);
+        matches.sort((a,b)=>rank(b)-rank(a));
+      }
+      draw();
+    }
+    function circles(initial=''){
+      const scope=rows.filter(r=>r.d===d.value&&(!div.value||r.division===div.value));
+      const found=scope.find(r=>r.c===initial);
+      fill(c,unique(scope,'circle'),found?.circle);
+      c.disabled=!d.value;
+      filter();
+    }
+    function changeDistrict(division='',initial=''){
+      fill(div,unique(rows.filter(r=>r.d===d.value),'division'),division);
+      div.disabled=!d.value;
+      circles(initial);
+    }
+    fill(d,districts,q.f0,x=>hi?Revenue.districtLabels[districts.indexOf(x)]:x);
+    v.value=q.f2||'';th.value=q.f12||'';
+    changeDistrict(q.f13,q.f1);
+    function resetSearch(){v.value='';th.value=''}
+    d.onchange=()=>{resetSearch();changeDistrict()};
+    div.onchange=()=>{resetSearch();circles()};
+    c.onchange=()=>{resetSearch();filter()};
+    v.oninput=th.oninput=filter;
+    $('#clearPlace').onclick=()=>{d.value='';d.onchange()};
+    more.onclick=()=>{limit+=50;draw()};
+  }catch{total.textContent=t('Directory unavailable. Use live RoR or type the details.|सूची उपलब्ध नहीं है। अपना खाता देखें या विवरण भरें।')}
 }
 function locationHints(){
   const form=$('form'),v=form.elements.f2,c=form.elements.f1;
   if(!v)return;
+  form.classList.add('landForm');
+  form.insertAdjacentHTML('beforebegin','<div class="row between pickRow"><button class=link onclick="maujaPicker()">'+i('pin')+t('Choose revenue mauja|राजस्व मौजा चुनें')+i('arrow')+'</button><span class=small id=division></span></div>');
+  v.parentElement.insertAdjacentHTML('afterend','<label>'+t(fields[12])+'<input name=f12 maxlength=20 placeholder="e.g. 0042"></label><input type=hidden name=f13>');
   c.setAttribute('list','circles');
   form.insertAdjacentHTML('afterend','<datalist id=circles></datalist><div id=hints></div>');
+  const {f0:d,f12:th,f13:div}=form.elements;
   let generation=0;
-  async function refresh(){
-    const line=++generation, q=values();
+  async function refresh(suggest){
+    const line=++generation,q=values();
     $('#hints').replaceChildren();
-    if(!q.f0 && q.f2.length<2)return;
+    $('#division').textContent=q.f13?t(fields[13])+' · '+q.f13:'';
+    if(!q.f0&&!q.f2&&!q.f12){$('#circles').replaceChildren();return}
     try{
       const rows=await villageData();
       if(!form.isConnected||line!==generation)return;
-      if(!form.isConnected)return;
       const blocks=new Set(rows.filter(r=>r.d===q.f0).map(r=>r.c));
       $('#circles').innerHTML=[...blocks].sort().map(x=>'<option>'+esc(x)+'</option>').join('');
-      if(q.f2.length<2)return;
-      const matches=villageRows(rows,q,true);
-      matches.sort((a,b)=>a.v.length-b.v.length);
-      for(const row of matches.slice(0,5)){
-        const pick=document.createElement('button');
-        pick.textContent=row.v+' · '+row.c+' · '+row.d+' · LGD '+row.code;
-        pick.onclick=()=>{form.elements.f0.value=row.d;c.value=row.c;v.value=row.v;$('#hints').replaceChildren()};
-        $('#hints').append(pick);
-      }
-    }catch{ /* Free text remains available */ }
+      if(!suggest||(!q.f2&&!q.f12))return;
+      const matches=Revenue.matching(rows,q,true);
+      const rank=r=>Number(!!q.f12&&r.numberKey===Revenue.thana(q.f12))*2+Number(!!q.f2&&r.place===Revenue.key(q.f2));
+      matches.sort((a,b)=>rank(b)-rank(a)||a.v.length-b.v.length);
+      showRows($('#hints'),matches.slice(0,5),chooseRow);
+    }catch{ /* The form also accepts manual entries. */ }
   }
-  form.addEventListener('input',refresh);
+  form.addEventListener('restore',()=>refresh(false));
+  form.addEventListener('input',e=>{
+    if(e.target===d){if(div.value||c.value){c.value='';v.value='';th.value=''}div.value=''}
+    if(e.target===c&&div.value){div.value='';v.value='';th.value=''}
+    if(e.target===v&&div.value){div.value='';th.value=''}
+    if(e.target===th&&div.value){div.value='';v.value=''}
+    refresh(e.target===v||e.target===th||e.target===d||e.target===c);
+  });
 }
 function coverage(){
   openPanel(t('Search coverage|खोज का दायरा'),'<div class=summary>'+t('Public data snapshot · 31 Dec 2026|सार्वजनिक डेटा · 31 दिसंबर 2026')+'</div>'+
-    '<article><b>48,927 · '+t('Village directory|ग्राम निर्देशिका')+'</b><p>'+t('All 38 Bihar districts. Search by English village name or LGD code. A subdistrict may differ from a revenue circle. Confirm the survey mauja.|बिहार के 38 जिले। अंग्रेज़ी ग्राम नाम या LGD कोड खोजें। उपजिला और राजस्व अंचल अलग हो सकते हैं। मौजा जाँचें।')+'</p>'+
-    '<a href="https://lgdirectory.gov.in/" target=_blank rel=noreferrer>Local Government Directory, Government of India '+i('out')+'</a><a href="https://github.com/vanga/india-local-government-directory" target=_blank rel=noreferrer>LGD export · 25 May 2026</a></article>'+
+    '<article><b id=revenueCount>'+t('Revenue maujas|राजस्व मौजे')+'</b><p>'+t('Apna Khata directory by district, subdivision, anchal, mauja and revenue thana number. Some circles or spellings may be missing. Verify the location in the current RoR before searching for a plot.|अपना खाता की सूची में जिला, अनुमंडल, अंचल, मौजा और राजस्व थाना संख्या देखें। कुछ अंचल या नाम छूट सकते हैं। खेसरा खोजने से पहले अपना खाता में जाँचें।')+'</p>'+
+    '<a href="https://land.bihar.gov.in/Ror2025/ViewRor.aspx" target=_blank rel=noreferrer>RoR Bihar · अपना खाता '+i('out')+'</a></article>'+
     '<article><b>335,814 · '+t('Patna High Court CNRs|पटना उच्च न्यायालय सीएनआर')+'</b><p>'+t('Exact CNR lookup for decision dates in 2024–26 through 24 Dec 2026. Partial archive of all case types. No party list or live case status.|24 दिसंबर 2026 तक 2024–26 के निर्णय की तारीख खोजें। सभी प्रकार के मामलों का आंशिक संग्रह। पक्षकार सूची या वर्तमान स्थिति शामिल नहीं है।')+'</p><a href="https://registry.opendata.aws/indian-high-court-judgments/" target=_blank rel=noreferrer>Indian High Court Judgments · Dattam Labs '+i('out')+'</a><p class=small>CC BY 4.0 · Accessed 31 Dec 2026. Filtered by court and year. Only identifiers and dates retained.</p><a href="https://creativecommons.org/licenses/by/4.0/" target=_blank rel=noreferrer>CC BY 4.0</a></article>'+
     '<article><b>'+t('Selected official references|चुनिंदा सरकारी संदर्भ')+'</b><p>'+t('107 district notices and 14 judgments. Coverage varies by district. These references can mention a location or a number in an argument. Check the original and later orders. Jamabandi, deeds, names and mutation status require portal checks.|107 जिला नोटिस और 14 निर्णय। कवरेज सीमित है। तर्क में भी स्थान या संख्या का उल्लेख हो सकता है। मूल व बाद के आदेश जाँचें। जमाबंदी, केवाला, नाम व दाखिल खारिज के लिए पोर्टल पर जाँच करें।')+'</p></article>');
+  const counter=$('#revenueCount');
+  villageData().then(rows=>counter.textContent=rows.length.toLocaleString('en-IN')+' '+t('revenue entries|राजस्व प्रविष्टियाँ')+' · '+new Set(rows.map(r=>r.d)).size+' '+t('districts|जिले')).catch(()=>{});
 }
 function copyDetail(button){
   const value=button.dataset.value;
@@ -72,7 +172,7 @@ function copyDetail(button){
 function publicResults(r){
   if(r.sample)return '';
   const chips=Object.entries(r.data).filter(([,v])=>v).map(([k,v])=>'<button type=button class=chip data-value="'+esc(v)+'" onclick="copyDetail(this)">'+esc(v)+'</button>').join('');
-  return '<div class="row actions noPrint"><span class=small>'+t('Tap to copy|कॉपी करें')+'</span>'+chips+'</div><div id=instant aria-live=polite><div id=cnr></div><div id=locality></div><div id=records></div></div>';
+  return officialLinks(true)+'<div class="row actions noPrint"><span class=small>'+t('Tap to copy|कॉपी करें')+'</span>'+chips+'</div><div id=instant aria-live=polite><div id=cnr></div><div id=locality></div><div id=records></div></div>';
 }
 async function loadPublic(q){
   const cnr=$('#cnr'),locality=$('#locality'),records=$('#records');
@@ -87,12 +187,12 @@ async function loadPublic(q){
       cnr.innerHTML='<div class=response><strong>'+t('Patna High Court · CNR|पटना उच्च न्यायालय · सीएनआर')+'</strong><p>'+esc(id)+' · '+(dates?t('Decision date(s) |निर्णय तिथि ')+esc(dates.join(', ')):t('No date in this snapshot|इस सूची में तारीख नहीं मिली'))+'</p><p class=small>'+t('2024–26 archive only. Confirm the order, case status and property details on the official portal.|केवल 2024–26 का संग्रह। आदेश, स्थिति और संपत्ति का विवरण पोर्टल पर जाँचें।')+'</p></div>';
     }).catch(()=>cnr.textContent=failed);
   }
-  if(q.f0||q.f1||q.f2){
+  if(q.f0||q.f1||q.f2||q.f12||q.f13){
     locality.textContent=pending;
     villageData().then(rows=>{
-      const hits=villageRows(rows,q);
-      locality.innerHTML='<div class=response><strong>'+t('Village directory|ग्राम निर्देशिका')+' · '+hits.length+'</strong><p class=small>'+t('LGD village ≠ revenue plot. Check the mauja separately.|LGD गाँव और राजस्व भूखंड अलग हैं। मौजा जाँचें।')+'</p>'+
-        (hits.length?'<details '+(hits.length<=3?'open':'')+'><summary>'+t('Show locations|स्थान देखें')+'</summary>'+hits.slice(0,20).map(h=>'<p>'+esc([h.v,h.c,h.d].join(' · '))+' · LGD '+esc(h.code)+'</p>').join('')+(hits.length>20?'<p>'+t('First 20 shown. Add the village or circle to narrow results.|पहले 20 परिणाम। ग्राम या अंचल भरें।')+'</p>':'')+'</details>':'<p>'+t('No exact location. Check English spelling or enter the LGD code.|सटीक स्थान नहीं मिला। अंग्रेज़ी नाम या LGD कोड डालें।')+'</p>')+'</div>';
+      const hits=Revenue.matching(rows,q);
+      locality.innerHTML='<div class=response><strong>'+t('RoR · Revenue mauja|अपना खाता · राजस्व मौजा')+' · '+hits.length+'</strong><p class=small>'+t('Check the revenue thana and circle before selecting your land record.|जमीन का रिकॉर्ड चुनने से पहले राजस्व थाना और अंचल मिलाएँ।')+'</p>'+
+        (hits.length?'<details '+(hits.length<=3?'open':'')+'><summary>'+t('Show locations|स्थान देखें')+'</summary>'+hits.slice(0,20).map(h=>'<p>'+esc(Revenue.info(h))+'</p>').join('')+(hits.length>20?'<p>'+t('First 20 shown. Narrow your search in the mauja picker.|पहले 20 परिणाम दिखाए गए हैं। मौजा सूची में और विवरण चुनें।')+'</p>':'')+'</details>':'<p>'+t('No exact match in this snapshot. Try the Hindi spelling or check the current RoR.|इस सूची में सही मिलान नहीं मिला। हिन्दी नाम से खोजें या अपना खाता में देखें।')+'</p>')+'</div>';
     }).catch(()=>locality.textContent=failed);
   }
   records.textContent=pending;

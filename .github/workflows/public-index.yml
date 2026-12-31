@@ -1,9 +1,6 @@
-name: Build public Bihar search indexes
+name: Build Patna High Court decision index
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths: ['.github/workflows/public-index.yml', 'tools/public-index.py']
 permissions:
   contents: read
 jobs:
