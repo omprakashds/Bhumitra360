@@ -1,0 +1,95 @@
+"""Read the public RoR geography selector. Never open a khata or search for a person."""
+import json
+import time
+import re
+import pathlib
+from urllib.request import urlopen
+from urllib.robotparser import RobotFileParser
+from urllib.error import HTTPError
+from playwright.sync_api import sync_playwright
+
+source = 'https://land.bihar.gov.in/Ror2025/ViewRor.aspx'
+rules = RobotFileParser()
+try:
+    with urlopen('https://land.bihar.gov.in/robots.txt',timeout=25) as res:
+        rules.parse(res.read().decode('utf-8','replace').splitlines())
+    if not rules.can_fetch('*',source):
+        raise SystemExit('Directory not permitted for automated refresh')
+except HTTPError as error:
+    if error.code != 404:
+        raise
+
+delay = max(2, rules.crawl_delay('*') or 0)
+names = ['district','SubDiv','Circle']
+prefix = '#ContentPlaceHolder1_DDL'
+grid = '#ContentPlaceHolder1_GridView2'
+result = []
+
+def check():
+    if page.url.split('?')[0].lower() != source.lower():
+        raise RuntimeError('Unexpected navigation. Review before continuing.')
+    if page.get_by_text(re.compile(r'captcha|security code|सुरक्षा कोड|access denied',re.I)).count():
+        raise RuntimeError('Verification required. No automated access.')
+    page.locator(prefix+'district').wait_for(state='visible',timeout=12000)
+
+def options(level):
+    return [v.strip() for v in page.locator(prefix+names[level]+' option').all_text_contents()
+            if v.strip() and not re.search('Select|चुन|चयन|^[-]+',v,re.I)]
+
+def current(level):
+    return page.locator(prefix+names[level]+' option:checked').inner_text().strip()
+
+def choose(level, text):
+    if current(level) == text:
+        return
+    time.sleep(delay)
+    dropdown = page.locator(prefix+names[level])
+    choices = [v.strip() for v in dropdown.locator('option').all_text_contents()]
+    if choices.count(text) != 1:
+        raise RuntimeError('Ambiguous selection')
+    # Use the normal visible dropdown and wait for the public form to refresh.
+    previous = page.locator(grid).element_handle(timeout=5000) if page.locator(grid).count() else None
+    dropdown.select_option(index=choices.index(text))
+    page.wait_for_load_state('domcontentloaded')
+    check()
+    if previous:
+        try:
+            unchanged = previous.evaluate("el => el.isConnected")
+        except Exception:
+            unchanged = False
+        if unchanged:
+            raise RuntimeError('Mauja list did not refresh')
+    if current(level) != text:
+        raise RuntimeError('Selection not retained')
+
+def collect():
+    for district in options(0):
+        choose(0,district)
+        for division in options(1):
+            choose(1,division)
+            for circle in options(2):
+                choose(2,circle)
+                if [current(i) for i in range(3)] != [district,division,circle]:
+                    raise RuntimeError('Location changed during navigation')
+                table = page.locator(grid)
+                if not table.count() or not table.is_visible():
+                    continue
+                rows = table.evaluate("""table => Array.from(table.rows, row => Array.from(row.cells, c => c.innerText.trim()))""")
+                if not rows or len(rows[0])!=4 or 'मौजा' not in rows[0][0] or 'थाना' not in rows[0][2]:
+                    raise RuntimeError('Unexpected public table labels')
+                entries = [[r[0],r[2]] for r in rows[1:] if len(r)==4 and r[0] and re.fullmatch(r'[0-9०-९]+(?:[/.-][0-9०-९]+)?',r[2])]
+                if entries:
+                    result.append([district,division,circle,entries])
+                    print('Circles:',len(result),'Rows:',len(entries),flush=True)
+                    pathlib.Path('mauja.json').write_text(json.dumps(result, ensure_ascii=False, separators=(',',':')),encoding='utf8')
+
+with sync_playwright() as engine:
+    browser=engine.chromium.launch(channel='chrome')
+    page=browser.new_page()
+    page.set_default_timeout(30000)
+    response=page.goto(source,wait_until='domcontentloaded', timeout=45000)
+    if not response or response.status!=200:
+        raise RuntimeError('Public directory unavailable')
+    check()
+    collect()
+    browser.close()
