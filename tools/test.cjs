@@ -55,3 +55,26 @@ test('Browser scripts parse',()=>{
   const parts=['analysis','lookup','app','scan'].map(n=>readFileSync('docs/'+n+'.js','utf8'));
   new Function(parts.join('\n'));
 });
+test('Report renders matching field names and CNR dates in both languages',async()=>{
+  const src=readFileSync('docs/lookup.js','utf8');
+  for(const locale of [0,1]){
+    const nodes={'#records':{},'#cnr':{},'#locality':{}};
+    const context={
+      Land:L,districts,$:q=>nodes[q],esc:String,i:()=>'',
+      fields:['District|जिला','Circle|अंचल','Mauja|मौजा','Plot|खेसरा'],
+      t:s=>s.split('|')[locale],
+      fetch:async()=>({ok:true,json:async()=>refs})
+    };
+    const api=require('node:vm').runInNewContext(src+'\n;({loadPublic,dataCache})',context);
+    api.dataCache.set('villages',Promise.resolve([['Gaya','Sample','Budhi','123456']]));
+    await api.loadPublic({f0:'Gaya',f3:'1132'});
+    assert.match(nodes['#records'].innerHTML,/CWJC 1668\/2023/);
+    assert.ok(nodes['#records'].innerHTML.includes(locale?'खेसरा':'Plot'));
+    await api.loadPublic({f0:'Patna',f2:'Sarhan'});
+    assert.match(nodes['#records'].innerHTML,/NTPC Barh/);
+    const shard=data('case-1'),key=Object.keys(shard)[0];
+    api.dataCache.set('case-1',Promise.resolve(shard));
+    await api.loadPublic({f9:'BRHC01'+key});
+    assert.ok(nodes['#cnr'].innerHTML.includes(shard[key][0]));
+  }
+});
