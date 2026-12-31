@@ -19,12 +19,12 @@ fixture = """<!doctype html><meta charset=utf-8>
 <tr><td>1</td><td>Example A</td><td>5</td><td>23</td><td>73</td><td>0019</td><td>00312345</td><td><button>View</button></td></tr>
 <tr hidden><td>2</td><td>Hidden</td><td>6</td><td>9</td><td>60</td><td>0021</td><td>00312346</td><td></td></tr>
 <tr><td>3</td><td>Example B</td><td>7</td><td>21</td><td>45</td><td>0024</td><td>00312347</td><td></td></tr>
-</table><button id=refresh onclick="location.reload()">Refresh</button>"""
+</table>"""
 docs = Path('docs').resolve()
 
 def offline(route):
     url = route.request.url
-    if url == portal:
+    if url in {portal, portal+'?page=2'}:
         route.fulfill(content_type='text/html; charset=utf-8', body=fixture)
     elif url.startswith(site):
         file = (docs / (urlparse(url).path.removeprefix('/Bhumitra360/') or 'index.html')).resolve()
@@ -54,7 +54,7 @@ with TemporaryDirectory() as folder, sync_playwright() as api:
     gov=viewer.frame_locator('#bhumi')
     expect(viewer.locator('#jamState')).to_have_text('Auto transfer on')
     expect(viewer.locator('#jamReview')).to_be_hidden()
-    gov.locator('#search').click()
+    gov.locator('#search').press('Enter')
     expect(viewer.locator('.addJam')).to_have_count(2)
     expect(viewer.locator('#jamRows')).not_to_contain_text('Hidden')
     expect(viewer.locator('#jamRows')).not_to_contain_text('mock-security')
@@ -62,11 +62,15 @@ with TemporaryDirectory() as folder, sync_playwright() as api:
     expect(viewer.locator('#jamReview')).to_be_hidden()
     viewer.locator('#jamToggle').click()
     expect(viewer.locator('.addJam')).to_have_count(2)
-    gov.locator('#refresh').click()
+    # Navigate the embedded fixture itself. A changed query also tests the manifest match.
+    result_frame=page.frame(url=portal)
+    assert result_frame is not None
+    result_frame.goto(portal+'?page=2')
+    assert result_frame.url==portal+'?page=2'
     expect(gov.locator('#results')).to_be_hidden()
     expect(viewer.locator('#jamState')).to_have_text('Auto transfer on')
     expect(viewer.locator('#jamReview')).to_be_hidden()
-    gov.locator('#search').click()
+    gov.locator('#search').press('Enter')
     expect(viewer.locator('.addJam')).to_have_count(2)
     viewer.locator('#jamRows article').filter(has_text='Example B').locator('.addJam').click()
     expect(page.locator('.jamReport')).to_contain_text('Example B')
@@ -82,7 +86,7 @@ with TemporaryDirectory() as folder, sync_playwright() as api:
     page.locator('dialog .outline').click()
     expect(page.locator('.jamReport')).to_contain_text('Automatic transfer')
     page.locator('dialog .services button').first.click()
-    gov.locator('#search').click()
+    gov.locator('#search').press('Enter')
     expect(viewer.locator('.jamMismatch')).to_have_count(1)
     expect(viewer.locator('.addJam')).to_have_count(1)
     assert not errors,errors
