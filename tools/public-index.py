@@ -44,7 +44,7 @@ def villages():
         save(f'lgd-{i}', [d, by_district[d]])
 
 
-def judgments(year):
+def judgments(year, withheld):
     # Only public metadata for Patna High Court. Do not publish party names or PDFs.
     prefix = f'metadata/parquet/year={year}/court=10_8/'
     root = ET.fromstring(get(bucket + '?' + urllib.parse.urlencode({'list-type':2, 'prefix':prefix})))
@@ -59,7 +59,8 @@ def judgments(year):
                 continue
             cnr = str(row.get('cnr') or '').strip().upper()
             date = str(row.get('decision_date') or '')[:10]
-            if re.fullmatch('BHHC[A-Z0-9]{12}|BRHC[A-Z0-9]{12}|[A-Z]{4}[0-9]{12}', cnr) and date:
+            if cnr not in withheld and re.fullmatch('BRHC01[0-9]{10}', cnr) and date.startswith(str(year)+'-'):
+                datetime.date.fromisoformat(date)
                 rows.add((cnr, date))
     print('Case references', len(rows))
     if rows:
@@ -68,8 +69,11 @@ def judgments(year):
 
 if __name__ == '__main__':
     villages()
+    excluded = pq.read_table(pa.BufferReader(get(bucket+'metadata/withheld/withheld.parquet')), columns=['cnr'])
+    withheld = {str(x).strip().upper() for x in excluded['cnr'].to_pylist()}
+    print('Exclusions loaded', len(withheld))
     for year in [2024,2025,2026]:
         try:
-            judgments(year)
+            judgments(year, withheld)
         except Exception as exc:
             print('Unavailable year', year, str(exc)[:190])
