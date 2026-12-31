@@ -19,7 +19,7 @@ except HTTPError as error:
     if error.code != 404:
         raise
 
-delay = max(2, rules.crawl_delay('*') or 0)
+delay = max(1, rules.crawl_delay('*') or 0)
 names = ['district','SubDiv','Circle']
 prefix = '#ContentPlaceHolder1_DDL'
 grid = '#ContentPlaceHolder1_GridView2'
@@ -48,17 +48,17 @@ def choose(level, text):
     if choices.count(text) != 1:
         raise RuntimeError('Ambiguous selection')
     # Use the normal visible dropdown and wait for the public form to refresh.
-    previous = page.locator(grid).element_handle(timeout=5000) if page.locator(grid).count() else None
+    previous = page.locator(grid).inner_text() if page.locator(grid).count() else ''
     dropdown.select_option(index=choices.index(text))
-    page.wait_for_load_state('domcontentloaded')
-    check()
+    # ASP.NET may refresh the contents of a table without replacing its node.
     if previous:
-        try:
-            unchanged = previous.evaluate("el => el.isConnected")
-        except Exception:
-            unchanged = False
-        if unchanged:
-            raise RuntimeError('Mauja list did not refresh')
+        page.wait_for_function("""([sel, previous]) => {
+            const t=document.querySelector(sel);
+            return t && t.rows.length>1 && t.innerText.trim() && t.innerText!==previous;
+        }""", arg=[grid, previous],timeout=25000)
+    else:
+        page.wait_for_load_state('networkidle')
+    check()
     if current(level) != text:
         raise RuntimeError('Selection not retained')
 
