@@ -1,0 +1,12 @@
+# Deployment settings and local environment
+.openai/
+.env
+.env.*
+node_modules/
+.DS_Store
+# Keep user records, exports, and local copies out of version control
+reports/
+*.pdf
+*.xlsx
+*.csv
+*.bak
