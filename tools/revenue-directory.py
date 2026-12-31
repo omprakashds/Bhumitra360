@@ -35,19 +35,20 @@ def check():
 
 def options(level):
     return [v.strip() for v in page.locator(prefix+names[level]+' option').all_text_contents()
-            if v.strip() and not re.search('Select|चुन|चयन|^[-]+',v,re.I)]
+            if v.strip() and not re.search(r'Select|चुन|चयन|^[-]+|^\s*(?:admin|\[\d+\])\s*$',v,re.I)]
 
 def current(level):
     return page.locator(prefix+names[level]+' option:checked').inner_text().strip()
 
 def choose(level, text):
-    if current(level) == text:
-        return
-    time.sleep(delay)
     dropdown = page.locator(prefix+names[level])
     choices = [v.strip() for v in dropdown.locator('option').all_text_contents()]
     if choices.count(text) != 1:
-        raise RuntimeError('Ambiguous selection')
+        print('Skipped ambiguous selection', text, flush=True)
+        return False
+    if current(level) == text:
+        return True
+    time.sleep(delay)
     # Use the normal visible dropdown and wait for the public form to refresh.
     previous = page.locator(grid).inner_text() if page.locator(grid).count() else ''
     dropdown.select_option(index=choices.index(text))
