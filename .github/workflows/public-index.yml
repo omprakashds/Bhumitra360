@@ -1,0 +1,24 @@
+name: Build public Bihar search indexes
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/public-index.yml', 'tools/public-index.py']
+permissions:
+  contents: read
+jobs:
+  index:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -m pip install pyarrow==21.0.0
+      - run: python3 tools/public-index.py
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: bihar-public-index
+          path: public-index/*.json
+          if-no-files-found: error
+          retention-days: 3
