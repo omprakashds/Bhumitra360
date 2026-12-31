@@ -1,12 +1,13 @@
 """Read the public RoR geography selector. Never open a khata or search for a person."""
 import json
+import os
 import time
 import re
 import pathlib
 from urllib.request import urlopen
 from urllib.robotparser import RobotFileParser
 from urllib.error import HTTPError
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import sync_playwright, TimeoutError as PageTimeout
 
 source = 'https://land.bihar.gov.in/Ror2025/ViewRor.aspx'
 rules = RobotFileParser()
@@ -51,30 +52,43 @@ def choose(level, text):
     previous = page.locator(grid).inner_text() if page.locator(grid).count() else ''
     dropdown.select_option(index=choices.index(text))
     # ASP.NET may refresh the contents of a table without replacing its node.
-    if previous:
+    try:
         page.wait_for_function("""([sel, previous]) => {
             const t=document.querySelector(sel);
             return t && t.rows.length>1 && t.innerText.trim() && t.innerText!==previous;
-        }""", arg=[grid, previous],timeout=25000)
-    else:
-        page.wait_for_load_state('networkidle')
+        }""", arg=[grid, previous],timeout=5500)
+    except PageTimeout:
+        page.wait_for_load_state('networkidle',timeout=12000)
+        check()
+        print('No new table for',text,flush=True)
+        if page.locator(grid).count() and page.locator(grid).inner_text()==previous:
+            return False
     check()
     if current(level) != text:
-        raise RuntimeError('Selection not retained')
+        return False
+    return True
 
 def collect():
-    for district in options(0):
-        choose(0,district)
+    names=options(0)
+    first=os.environ.get('FIRST_DISTRICT','')
+    for district in names[names.index(first) if first else 0:]:
+        print('District:',district,flush=True)
+        if choose(0,district) is False:
+            continue
         for division in options(1):
-            choose(1,division)
+            if choose(1,division) is False:
+                continue
             for circle in options(2):
-                choose(2,circle)
+                if choose(2,circle) is False:
+                    continue
                 if [current(i) for i in range(3)] != [district,division,circle]:
                     raise RuntimeError('Location changed during navigation')
                 table = page.locator(grid)
                 if not table.count() or not table.is_visible():
                     continue
                 rows = table.evaluate("""table => Array.from(table.rows, row => Array.from(row.cells, c => c.innerText.trim()))""")
+                if len(rows)<2:
+                    continue
                 if not rows or len(rows[0])!=4 or 'मौजा' not in rows[0][0] or 'थाना' not in rows[0][2]:
                     raise RuntimeError('Unexpected public table labels')
                 entries = [[r[0],r[2]] for r in rows[1:] if len(r)==4 and r[0] and re.fullmatch(r'[0-9०-९]+(?:[/.-][0-9०-९]+)?',r[2])]
