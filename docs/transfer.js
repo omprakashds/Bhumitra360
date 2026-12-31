@@ -2,9 +2,9 @@
 const transfer=(()=>{
   const root=by('transfer'),origin=new URL(gov.bhumi[2]).origin;
   const tr=(en,hi)=>lang?hi:en;
-  let installed=false,watching=true,automatic=[],pasted=[],more=false,manualMore=false;
+  let generation=0,installed=false,watching=true,automatic=[],pasted=[],more=false,manualMore=false;
   let mode='automatic',error=false,busy=false;
-  const send=on=>by('bhumi')?.contentWindow?.postMessage({type:'bm-jam-watch',on},origin);
+  const send=on=>by('bhumi')?.contentWindow?.postMessage({type:'bm-jam-watch',on,generation},origin);
   function node(tag,text,cls){
     const elem=document.createElement(tag);
     if(text)elem.textContent=text;
@@ -76,6 +76,7 @@ const transfer=(()=>{
       'शीर्षक सहित परिणाम तालिका कॉपी करके यहाँ पेस्ट करें। पंक्तियाँ अपने आप भरेंगी। सुरक्षा कोड या खोज फॉर्म पेस्ट न करें।');
     by('jamInput').placeholder=tr('Paste the table or one labelled record here','तालिका या एक रिकॉर्ड का विवरण यहाँ पेस्ट करें');
     by('jamInput').setAttribute('aria-label',tr('Jamabandi table','जमाबंदी तालिका'));
+    by('jamProcess').hidden=!by('jamInput').value.trim();
     by('jamProcess').textContent=tr('Read results','परिणाम पढ़ें');
     by('jamClear').textContent=tr('Clear pasted rows','पेस्ट की पंक्तियाँ हटाएँ');
     by('jamError').textContent=error?tr(
@@ -122,7 +123,8 @@ const transfer=(()=>{
     e.preventDefault();
     readPaste(e.clipboardData.getData('text/plain'));
   };
-  by('jamProcess').onclick=()=>readPaste(by('jamInput').value);
+  by('jamInput').oninput=()=>{by('jamProcess').hidden=!by('jamInput').value.trim()};
+  by('jamProcess').onclick=()=>{if(by('jamInput').value.trim())readPaste(by('jamInput').value)};
   by('jamClear').onclick=()=>{
     pasted=[];mode='automatic';error=false;
     by('jamInput').value='';display();
@@ -145,16 +147,24 @@ const transfer=(()=>{
       display();
       send(watching&&active==='bhumi');
     }
-    if(!installed||!watching||active!=='bhumi'||data?.type!=='bm-jam-rows'||
+    if(!installed||!watching||active!=='bhumi'||data?.type!=='bm-jam-rows'||data.generation!==generation||
        !Array.isArray(data.rows)||data.rows.length>Jamabandi.limit)return;
     automatic=data.rows.map(Jamabandi.sanitize).filter(Boolean);
     more=data.more===true;
     if(automatic.length&&mode!=='paste')by('jamList').hidden=false;
     display();
   });
+  function newDocument(){
+    // A navigation may replace the list entirely. Never retain rows across documents.
+    generation++;
+    automatic=[];
+    installed=false;
+    display();
+    by('bhumi').contentWindow.postMessage({type:'bm-jam-ping'},origin);
+  }
   function onShow(){
     if(installed)send(watching&&active==='bhumi');
     display();
   }
-  return {onShow,display};
+  return {onShow,display,newDocument};
 })();

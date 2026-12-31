@@ -47,6 +47,7 @@ function show(){
     frame=document.createElement('iframe');
     frame.id=active;frame.title=item[lang];
     frame.referrerPolicy='no-referrer';
+    if(active==='bhumi')frame.addEventListener('load',transfer.newDocument);
     frame.src=item[2];
     by('views').append(frame);
   }

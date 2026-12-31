@@ -48,6 +48,7 @@ with TemporaryDirectory() as folder, sync_playwright() as api:
     page.set_default_timeout(7000)
     errors=[]
     page.on('pageerror',lambda e:errors.append(str(e)))
+    page.on('framenavigated',lambda f:print('Fixture navigation',f.url,flush=True))
     page.goto(site+'?service=bhumi')
     viewer=page.frame_locator('dialog.official iframe')
     gov=viewer.frame_locator('#bhumi')
@@ -62,6 +63,8 @@ with TemporaryDirectory() as folder, sync_playwright() as api:
     viewer.locator('#jamToggle').click()
     expect(viewer.locator('.addJam')).to_have_count(2)
     gov.locator('#refresh').click()
+    expect(gov.locator('#results')).to_be_hidden()
+    expect(viewer.locator('#jamState')).to_have_text('Auto transfer on')
     expect(viewer.locator('#jamReview')).to_be_hidden()
     gov.locator('#search').click()
     expect(viewer.locator('.addJam')).to_have_count(2)

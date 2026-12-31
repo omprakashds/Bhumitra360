@@ -39,14 +39,14 @@
     }
     return entries;
   }
-  let enabled=false,timer,previous='';
+  let generation=0,enabled=false,timer,previous='';
   function scan(){
     if(!enabled)return;
     const rows=collect();
     const fingerprint=JSON.stringify(rows);
     if(previous===fingerprint)return;
     previous=fingerprint;
-    post({type:'bm-jam-rows',rows:rows.slice(0,Jamabandi.limit),more:rows.length>Jamabandi.limit});
+    post({type:'bm-jam-rows',generation,rows:rows.slice(0,Jamabandi.limit),more:rows.length>Jamabandi.limit});
   }
   const observer=new MutationObserver(()=>{
     clearTimeout(timer);
@@ -59,7 +59,10 @@
     previous='';
   }
   window.addEventListener('message',event=>{
-    if(event.source!==parent||event.origin!==host||event.data?.type!=='bm-jam-watch')return;
+    if(event.source!==parent||event.origin!==host)return;
+    if(event.data?.type==='bm-jam-ping'){hello();return}
+    if(event.data?.type!=='bm-jam-watch'||!Number.isSafeInteger(event.data.generation))return;
+    generation=event.data.generation;
     stop();
     if(event.data.on!==true)return;
     enabled=true;

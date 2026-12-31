@@ -31,7 +31,7 @@ function showOfficial(id,fromReport=false){
   modal.className='official';
   modal.setAttribute('aria-label',t('Official records|सरकारी अभिलेख'));
   frame.title=t('Bihar land records|बिहार भूमि अभिलेख');
-  frame.src='official.html?v=3.1.0&service='+id+'&lang='+(hi?'hi':'en');
+  frame.src='official.html?v=3.1.1&service='+id+'&lang='+(hi?'hi':'en');
   frame.referrerPolicy='no-referrer';
   const send=()=>frame.contentWindow?.postMessage({type:'bm-details',fields:details},location.origin);
   function receive(event){
