@@ -1,0 +1,57 @@
+const assert = require('node:assert/strict');
+const test = require('node:test');
+const {readFileSync} = require('node:fs');
+const {gunzipSync} = require('node:zlib');
+const L = require('../docs/analysis.js');
+const refs = require('../docs/references.json');
+const districts = readFileSync('docs/app.js','utf8').match(/const districts='([^']+)'/)[1].split(',');
+const data=k=>JSON.parse(gunzipSync(readFileSync('docs/data/'+k+'.bin')));
+test('Village directory covers Bihar, including district aliases',()=>{
+  let v=data('villages');
+  assert.equal(v.length,48927);
+  assert.deepEqual(new Set(v.map(([d])=>L.district(d,districts))),new Set(districts));
+  assert.ok(v.find(row=>row[2].toLowerCase()==='narayanpur'));
+});
+test('Decision date shards have valid keys and dates',()=>{
+  let count=0;
+  for(let i=0;i<10;i++){
+    const shard=data('case-'+i);
+    for(const [k,dates] of Object.entries(shard)){
+      assert.match(k,/^\d{10}$/);
+      assert.equal(+k.at(-5),i);
+      assert.ok(dates.every(d=>/^202[456]-\d\d-\d\d$/.test(d)));
+      count++;
+    }
+  }
+  assert.equal(count,335814);
+});
+test('Exact plot, Hindi digits, khata, district and case with year',()=>{
+  const r=L.match(refs,{f0:'Gaya',f2:'Budhi',f3:'११३२',f10:'161'});
+  assert.equal(r.length,1);
+  assert.equal(r[0].r.ref,'CWJC 1668/2023');
+  assert.equal(L.match(refs,{f3:'113'}).length,0);
+  assert.equal(L.match(refs,{f10:'161',f0:'Patna'}).filter(x=>x.exact).length,0);
+  assert.equal(L.match(refs,{f9:'CWJC 1668 of 2023'})[0].r.village,'Budhi');
+  assert.equal(L.match(refs,{f9:'1668/2024'}).length,0);
+  assert.equal(L.match(refs,{f4:'A name only'}).length,0);
+  assert.ok(L.match(refs,{f0:'Patna',f2:'Sarhan',f3:'999'}).every(x=>!x.exact));
+  assert.ok(refs.every(r=>/^https:\/\/([a-z]+\.nic\.in\/(?:hi\/)?notice\/|patnahighcourt\.gov\.in\/viewjudgment\/)/.test(r.url)));
+  assert.equal(new Set(refs.filter(x=>x.plot).map(x=>x.ref)).size,14);
+});
+test('Extract printed Hindi, alternate plots and English case identity with pages',()=>{
+  const h=L.extract(['जिला पटना, मौजा नारायणपुर, खेसरा संख्या ६०२, रैयत का नाम राम कुमार, रकबा 25 डिसमिल, जमाबंदी संख्या १८९','CWJC No. 98765 of 2026\nKhata No. 18, Plot No. 106/2'],districts);
+  assert.equal(h.f0[0].value,'Patna');assert.equal(h.f2[0].value,'नारायणपुर');
+  assert.equal(h.f4[0].value,'राम कुमार');assert.equal(h.f11[0].value,'189');
+  assert.equal(h.area[0].value,'25 डिसमिल');assert.deepEqual(h.f3.map(o=>o.value),['602','106/2']);
+  assert.equal(h.f9[0].value,'CWJC 98765/2026');assert.equal(h.f10[0].page,2);
+});
+test('Negative and request wording stays in context, separate Hindi order page',()=>{
+  const groups=L.issues(['The petitioner sought an interim stay. The request for stay is rejected.','यथास्थिति बनाए रखें। आदेश रद्द किया गया।']);
+  assert.match(groups[0].items[0].caution,/request/);
+  assert.match(groups[0].items[1].caution,/negation/);
+  assert.equal(groups[1].items[0].page,2);
+});
+test('Browser scripts parse',()=>{
+  const parts=['analysis','lookup','app','scan'].map(n=>readFileSync('docs/'+n+'.js','utf8'));
+  new Function(parts.join('\n'));
+});

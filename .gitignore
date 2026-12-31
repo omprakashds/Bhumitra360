@@ -10,3 +10,6 @@ reports/
 *.xlsx
 *.csv
 *.bak
+
+__pycache__/
+public-index/
